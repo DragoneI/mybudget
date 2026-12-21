@@ -1,0 +1,65 @@
+name: mybudget
+description: myBudget - gestion de budget simple, rapide et 100 % hors-ligne.
+publish_to: "none"
+version: 0.1.0+1
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # --- Phase 1 : visuel complet (actif) ---
+  flutter_riverpod: ^2.6.1      # gestion d'état
+  fl_chart: ^0.69.0             # anneau + histogrammes
+  intl: ^0.19.0                 # formatage des montants
+  shared_preferences: ^2.3.2    # devise, thème, flag premier lancement
+  drift: ^2.36.0
+  sqlite3_flutter_libs: ^0.6.0+eol
+  path: ^1.9.1
+  path_provider: ^2.1.7
+
+  # --- Phase 2 : base de données & sécurité (à décommenter plus tard) ---
+  # drift: ^2.20.0
+  # sqlite3_flutter_libs: ^0.5.24
+  # path_provider: ^2.1.4
+  # local_auth: ^2.3.0
+  # flutter_local_notifications: ^17.2.2
+  # timezone: ^0.9.4
+  # share_plus: ^10.0.0
+  # file_picker: ^8.1.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+  flutter_launcher_icons: ^0.14.1   # génère l'icône Android depuis assets/icon/
+  drift_dev: ^2.36.0
+  build_runner: ^2.17.2
+  # drift_dev: ^2.20.0
+  # build_runner: ^2.4.11
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/icon/
+  # Police Poppins (comme dans les maquettes) : télécharge-la sur fonts.google.com,
+  # copie les .ttf dans assets/fonts/ puis décommente ce bloc.
+  # fonts:
+  #   - family: Poppins
+  #     fonts:
+  #       - asset: assets/fonts/Poppins-Regular.ttf
+  #       - asset: assets/fonts/Poppins-Medium.ttf
+  #         weight: 500
+  #       - asset: assets/fonts/Poppins-SemiBold.ttf
+  #         weight: 600
+  #       - asset: assets/fonts/Poppins-Bold.ttf
+  #         weight: 700
+
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: "assets/icon/app_icon.png"
+  adaptive_icon_background: "#EFFAF2"
+  adaptive_icon_foreground: "assets/icon/app_icon_foreground.png"
