@@ -4,9 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/format.dart';
 import '../../core/models.dart';
+import '../../core/providers.dart';
 import '../../core/state.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import '../../core/widgets/profile_avatar_button.dart';
 
 class HomePage extends ConsumerStatefulWidget {
   const HomePage({super.key});
@@ -19,6 +21,11 @@ class _HomePageState extends ConsumerState<HomePage> {
   TxType tab = TxType.expense;
   Period period = Period.month;
 
+  String _greetingForNow() {
+    final now = DateTime.now();
+    return now.hour >= 19 ? 'Bonsoir' : 'Bonjour';
+  }
+
   @override
   Widget build(BuildContext context) {
     final txs = ref.watch(txProvider);
@@ -26,6 +33,7 @@ class _HomePageState extends ConsumerState<HomePage> {
     final categories = ref.watch(categoriesProvider);
     final cur = ref.watch(currencyProvider);
     final acc = ref.watch(accountFilterProvider);
+    final userName = ref.watch(userNameProvider).trim();
     final scoped = acc == null ? txs : txs.where((t) => t.accountId == acc).toList();
 
     final ov = overviewCents(
@@ -58,13 +66,15 @@ class _HomePageState extends ConsumerState<HomePage> {
                 ? 'Attention : vous approchez du budget mensuel.'
                 : 'Budget mensuel dépassé !';
 
+    final greeting = userName.isEmpty ? _greetingForNow() : '${_greetingForNow()} $userName';
+
     return HeaderScaffold(
-      titleWidget: const Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Bonjour', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w700)),
-          Text('Bienvenue sur myBudget', style: TextStyle(color: Colors.white70, fontSize: 12)),
-        ],
+      trailing: const ProfileAvatarButton(radius: 20),
+      titleWidget: Text(
+        greeting,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w700),
       ),
       header: [
         SummaryHeader(

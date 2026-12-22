@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/models.dart';
+import '../../core/providers.dart';
 import '../../core/state.dart';
 import '../../core/theme.dart';
 import '../shell/main_shell.dart';
@@ -23,14 +24,19 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
     super.dispose();
   }
 
-  void _start() {
+  Future<void> _start() async {
+    final prefs = ref.read(prefsProvider);
+    final repo = ref.read(budgetRepoProvider);
+
     ref.read(currencyProvider.notifier).state = currency;
+    await prefs.setCurrency(currency);
+
     final raw = cash.text.trim().replaceAll(',', '.');
     final parsed = double.tryParse(raw);
     final initialCashCents = (parsed != null && parsed > 0) ? eurosToCents(parsed) : 0;
 
     final currentAccounts = ref.read(accountsProvider);
-    ref.read(accountsProvider.notifier).state = [
+    final updatedAccounts = [
       for (final a in currentAccounts)
         if (a.id == 'cash')
           Account(
@@ -43,8 +49,15 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
         else
           a,
     ];
-    ref.read(onboardingDoneProvider.notifier).state = true;
+    ref.read(accountsProvider.notifier).state = updatedAccounts;
 
+    final cashAccount = updatedAccounts.firstWhere((a) => a.id == 'cash');
+    await repo.upsertAccount(cashAccount);
+
+    ref.read(onboardingDoneProvider.notifier).state = true;
+    await prefs.setOnboardingDone(true);
+
+    if (!mounted) return;
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(builder: (_) => const MainShell()),
     );
@@ -62,7 +75,6 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
         bottom: false,
         child: Column(
           children: [
-            // Zone logo : plus large, pousse la feuille plus bas
             Expanded(
               flex: keyboardOpen ? 2 : 5,
               child: Padding(
@@ -92,8 +104,6 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
                 ),
               ),
             ),
-
-            // Feuille claire pleine hauteur jusqu'en bas
             Expanded(
               flex: keyboardOpen ? 7 : 6,
               child: Container(

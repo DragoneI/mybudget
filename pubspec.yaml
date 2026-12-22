@@ -19,6 +19,7 @@ dependencies:
   sqlite3_flutter_libs: ^0.6.0+eol
   path: ^1.9.1
   path_provider: ^2.1.7
+  image_picker: ^1.1.2
 
   # --- Phase 2 : base de données & sécurité (à décommenter plus tard) ---
   # drift: ^2.20.0

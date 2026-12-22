@@ -14,6 +14,7 @@ class HeaderScaffold extends StatelessWidget {
     this.leading,
     this.header = const [],
     required this.body,
+    this.trailing,
   });
 
   final String title;
@@ -21,14 +22,16 @@ class HeaderScaffold extends StatelessWidget {
   final Widget? leading;
   final List<Widget> header;
   final Widget body;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
-    const avatar = CircleAvatar(
-      radius: 18,
-      backgroundColor: Colors.white,
-      child: Icon(Icons.person_rounded, color: AppColors.navy, size: 20),
-    );
+    final avatar = trailing ??
+        const CircleAvatar(
+          radius: 18,
+          backgroundColor: Colors.white,
+          child: Icon(Icons.person_rounded, color: AppColors.navy, size: 20),
+        );
     return Scaffold(
       backgroundColor: AppColors.navy,
       body: SafeArea(

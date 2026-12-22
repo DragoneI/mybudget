@@ -5,6 +5,7 @@ import '../../core/format.dart';
 import '../../core/state.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import '../../core/widgets/profile_avatar_button.dart';
 
 class SettingsPage extends ConsumerStatefulWidget {
   const SettingsPage({super.key});
@@ -20,7 +21,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   TimeOfDay time = const TimeOfDay(hour: 20, minute: 0);
 
   void _soon(String what) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$what : disponible avec la prochaine étape.')));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('$what : disponible avec la prochaine étape.')),
+    );
   }
 
   Widget _section(String title) => Padding(
@@ -37,6 +40,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
 
     return HeaderScaffold(
       title: 'Réglages',
+      trailing: const ProfileAvatarButton(radius: 20),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
         children: [
@@ -65,7 +69,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               contentPadding: EdgeInsets.zero,
               leading: IconTile(icon: a.icon, color: context.accent),
               title: Text(a.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-              trailing: Text(money(accountBalanceCents(a, txs) / 100.0, cur), style: const TextStyle(fontWeight: FontWeight.w600)),
+              trailing: Text(
+                money(accountBalanceCents(a, txs) / 100.0, cur),
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
             ),
           const SizedBox(height: 4),
           Row(
