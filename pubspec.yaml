@@ -19,6 +19,10 @@ dependencies:
   sqlite3_flutter_libs: ^0.6.0+eol
   path: ^1.9.1
   path_provider: ^2.1.7
+  flutter_local_notifications: ^18.0.1
+  timezone: ^0.9.4
+  share_plus: ^10.1.4
+  file_picker: ^8.1.2
   image_picker: ^1.1.2
 
   # --- Phase 2 : base de données & sécurité (à décommenter plus tard) ---

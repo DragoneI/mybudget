@@ -9,9 +9,15 @@ class AppPrefs {
   static const _kCurrency = 'currency';
   static const _kTheme = 'theme_mode';
   static const _kLock = 'biometric_lock';
+
   static const _kReminder = 'reminder_enabled';
   static const _kReminderHour = 'reminder_hour';
   static const _kReminderMinute = 'reminder_minute';
+
+  static const _kMiddayReminder = 'midday_reminder_enabled';
+  static const _kMiddayHour = 'midday_hour';
+  static const _kMiddayMinute = 'midday_minute';
+
   static const _kUserName = 'user_name';
   static const _kAvatarPath = 'avatar_path';
 
@@ -33,6 +39,7 @@ class AppPrefs {
   bool get biometricLock => _prefs.getBool(_kLock) ?? false;
   Future<void> setBiometricLock(bool v) => _prefs.setBool(_kLock, v);
 
+  // Rappel principal (soir)
   bool get reminderEnabled => _prefs.getBool(_kReminder) ?? true;
   Future<void> setReminderEnabled(bool v) => _prefs.setBool(_kReminder, v);
 
@@ -44,6 +51,21 @@ class AppPrefs {
   Future<void> setReminderTime(TimeOfDay t) async {
     await _prefs.setInt(_kReminderHour, t.hour);
     await _prefs.setInt(_kReminderMinute, t.minute);
+  }
+
+  // Second rappel optionnel (midi / après-midi)
+  bool get middayReminderEnabled => _prefs.getBool(_kMiddayReminder) ?? false;
+  Future<void> setMiddayReminderEnabled(bool v) =>
+      _prefs.setBool(_kMiddayReminder, v);
+
+  TimeOfDay get middayReminderTime => TimeOfDay(
+        hour: _prefs.getInt(_kMiddayHour) ?? 13,
+        minute: _prefs.getInt(_kMiddayMinute) ?? 30,
+      );
+
+  Future<void> setMiddayReminderTime(TimeOfDay t) async {
+    await _prefs.setInt(_kMiddayHour, t.hour);
+    await _prefs.setInt(_kMiddayMinute, t.minute);
   }
 
   String get userName => _prefs.getString(_kUserName) ?? '';

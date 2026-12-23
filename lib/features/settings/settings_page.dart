@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/backup/json_backup_service.dart';
 import '../../core/format.dart';
+import '../../core/notifications/reminder_service.dart';
+import '../../core/providers.dart';
 import '../../core/state.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
@@ -15,20 +18,86 @@ class SettingsPage extends ConsumerStatefulWidget {
 }
 
 class _SettingsPageState extends ConsumerState<SettingsPage> {
-  // Ces réglages seront branchés en phase 2 (local_auth, notifications, SharedPreferences).
   bool lock = false;
-  bool reminder = true;
-  TimeOfDay time = const TimeOfDay(hour: 20, minute: 0);
+  bool eveningReminder = true;
+  TimeOfDay eveningTime = const TimeOfDay(hour: 20, minute: 0);
+  bool middayReminder = false;
+  TimeOfDay middayTime = const TimeOfDay(hour: 13, minute: 30);
+  bool _loadedPrefs = false;
+  bool _busyBackup = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_loadedPrefs) return;
+    _loadedPrefs = true;
+
+    final prefs = ref.read(prefsProvider);
+    lock = prefs.biometricLock;
+    eveningReminder = prefs.reminderEnabled;
+    eveningTime = prefs.reminderTime;
+    middayReminder = prefs.middayReminderEnabled;
+    middayTime = prefs.middayReminderTime;
+  }
+
+  Future<void> _syncNotifications() async {
+    final userName = ref.read(userNameProvider);
+    await ReminderService.instance.syncReminders(
+      eveningEnabled: eveningReminder,
+      eveningTime: eveningTime,
+      middayEnabled: middayReminder,
+      middayTime: middayTime,
+      userName: userName,
+    );
+  }
 
   void _soon(String what) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('$what : disponible avec la prochaine étape.')),
+      SnackBar(content: Text('$what : prochaine étape.')),
     );
+  }
+
+  Future<void> _exportJson() async {
+    if (_busyBackup) return;
+    setState(() => _busyBackup = true);
+    try {
+      await JsonBackupService(ref).shareExport();
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Échec de l’export JSON.')),
+      );
+    } finally {
+      if (mounted) setState(() => _busyBackup = false);
+    }
+  }
+
+  Future<void> _importJson() async {
+    if (_busyBackup) return;
+    setState(() => _busyBackup = true);
+    try {
+      final repo = ref.read(budgetRepoProvider);
+      final count = await JsonBackupService(ref).importFromPicker(repo);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Sauvegarde restaurée ($count opérations).')),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Fichier JSON invalide ou illisible.')),
+      );
+    } finally {
+      if (mounted) setState(() => _busyBackup = false);
+    }
   }
 
   Widget _section(String title) => Padding(
         padding: const EdgeInsets.only(top: 22, bottom: 8),
-        child: Text(title, style: TextStyle(color: context.muted, fontWeight: FontWeight.w600)),
+        child: Text(
+          title,
+          style: TextStyle(color: context.muted, fontWeight: FontWeight.w600),
+        ),
       );
 
   @override
@@ -37,6 +106,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     final cur = ref.watch(currencyProvider);
     final txs = ref.watch(txProvider);
     final mode = ref.watch(themeModeProvider);
+    final prefs = ref.read(prefsProvider);
 
     return HeaderScaffold(
       title: 'Réglages',
@@ -46,9 +116,16 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         children: [
           _section('Apparence'),
           AppSegmented<ThemeMode>(
-            items: const {ThemeMode.system: 'Auto', ThemeMode.light: 'Clair', ThemeMode.dark: 'Sombre'},
+            items: const {
+              ThemeMode.system: 'Auto',
+              ThemeMode.light: 'Clair',
+              ThemeMode.dark: 'Sombre',
+            },
             value: mode,
-            onChanged: (m) => ref.read(themeModeProvider.notifier).state = m,
+            onChanged: (m) async {
+              ref.read(themeModeProvider.notifier).state = m;
+              await prefs.setThemeMode(m);
+            },
           ),
           _section('Devise'),
           Wrap(
@@ -59,7 +136,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   label: Text(c),
                   selected: cur == c,
                   showCheckmark: false,
-                  onSelected: (_) => ref.read(currencyProvider.notifier).state = c,
+                  onSelected: (_) async {
+                    ref.read(currencyProvider.notifier).state = c;
+                    await prefs.setCurrency(c);
+                  },
                 ),
             ],
           ),
@@ -100,39 +180,90 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             title: const Text('Verrouillage biométrique / PIN'),
             subtitle: const Text('Demandé à chaque lancement'),
             value: lock,
-            onChanged: (v) => setState(() => lock = v),
+            onChanged: (v) async {
+              setState(() => lock = v);
+              await prefs.setBiometricLock(v);
+            },
           ),
-          _section('Rappel quotidien'),
+          _section('Rappels quotidiens'),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Me rappeler de saisir mes dépenses'),
-            value: reminder,
-            onChanged: (v) => setState(() => reminder = v),
+            title: const Text('Rappel du soir (dépenses & bénéfices)'),
+            value: eveningReminder,
+            onChanged: (v) async {
+              setState(() => eveningReminder = v);
+              await prefs.setReminderEnabled(v);
+              await _syncNotifications();
+            },
           ),
           ListTile(
             contentPadding: EdgeInsets.zero,
-            enabled: reminder,
+            enabled: eveningReminder,
             leading: const Icon(Icons.schedule_rounded),
-            title: const Text('Heure du rappel'),
-            trailing: Text(time.format(context), style: const TextStyle(fontWeight: FontWeight.w600)),
+            title: const Text('Heure du rappel du soir'),
+            trailing: Text(
+              eveningTime.format(context),
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
             onTap: () async {
-              final t = await showTimePicker(context: context, initialTime: time);
-              if (t != null && mounted) setState(() => time = t);
+              final t = await showTimePicker(
+                context: context,
+                initialTime: eveningTime,
+              );
+              if (t != null && mounted) {
+                setState(() => eveningTime = t);
+                await prefs.setReminderTime(t);
+                await _syncNotifications();
+              }
+            },
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Deuxième rappel (midi / après-midi)'),
+            value: middayReminder,
+            onChanged: (v) async {
+              setState(() => middayReminder = v);
+              await prefs.setMiddayReminderEnabled(v);
+              await _syncNotifications();
+            },
+          ),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            enabled: middayReminder,
+            leading: const Icon(Icons.wb_sunny_outlined),
+            title: const Text('Heure du deuxième rappel'),
+            trailing: Text(
+              middayTime.format(context),
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+            onTap: () async {
+              final t = await showTimePicker(
+                context: context,
+                initialTime: middayTime,
+              );
+              if (t != null && mounted) {
+                setState(() => middayTime = t);
+                await prefs.setMiddayReminderTime(t);
+                await _syncNotifications();
+              }
             },
           ),
           _section('Sauvegarde'),
           ListTile(
             contentPadding: EdgeInsets.zero,
+            enabled: !_busyBackup,
             leading: const Icon(Icons.upload_file_rounded),
             title: const Text('Exporter mes données'),
-            subtitle: const Text('Fichier .json ou .db'),
-            onTap: () => _soon('Export'),
+            subtitle: const Text('Fichier .json (partage local)'),
+            onTap: _exportJson,
           ),
           ListTile(
             contentPadding: EdgeInsets.zero,
+            enabled: !_busyBackup,
             leading: const Icon(Icons.download_rounded),
             title: const Text('Importer une sauvegarde'),
-            onTap: () => _soon('Import'),
+            subtitle: const Text('Restaurer un fichier .json'),
+            onTap: _importJson,
           ),
         ],
       ),
