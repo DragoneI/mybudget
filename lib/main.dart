@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'core/database/app_database.dart';
 import 'core/database/budget_repository.dart';
 import 'core/models.dart';
+import 'core/notifications/reminder_service.dart';
 import 'core/prefs.dart';
 import 'core/providers.dart';
 import 'core/state.dart';
@@ -26,7 +27,6 @@ Future<void> main() async {
   final repo = BudgetRepository(db);
   await repo.seedDefaultsIfEmpty();
 
-  final initialAccounts = await repo.loadAccounts();
   final initialCategories = await repo.loadCategories();
   final initialTxs = await repo.loadTransactions();
 
@@ -40,12 +40,25 @@ Future<void> main() async {
         themeModeProvider.overrideWith((ref) => prefs.themeMode),
         currencyProvider.overrideWith((ref) => prefs.currency),
         onboardingDoneProvider.overrideWith((ref) => prefs.onboardingDone),
-        accountsProvider.overrideWith((ref) => initialAccounts),
         categoriesProvider.overrideWith((ref) => initialCategories),
       ],
       child: MyBudgetApp(initialTxs: initialTxs),
     ),
   );
+
+  // Reprogramme les rappels à chaque lancement (après runApp pour ne pas
+  // bloquer le premier écran pendant la demande de permission).
+  try {
+    await ReminderService.instance.syncReminders(
+      eveningEnabled: prefs.reminderEnabled,
+      eveningTime: prefs.reminderTime,
+      middayEnabled: prefs.middayReminderEnabled,
+      middayTime: prefs.middayReminderTime,
+      userName: prefs.userName,
+    );
+  } catch (e) {
+    debugPrint('Erreur rappels : $e');
+  }
 }
 
 class MyBudgetApp extends ConsumerStatefulWidget {

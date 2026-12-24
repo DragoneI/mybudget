@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 
@@ -12,7 +13,7 @@ class ReminderService {
 
   static const int _idEvening = 1001;
   static const int _idMidday = 1002;
-  static const String _channelId = 'mybudget_reminders';
+  static const String _channelId = 'mybudget_reminders_v2';
   static const String _channelName = 'Rappels quotidiens';
 
   bool _initialized = false;
@@ -21,6 +22,9 @@ class ReminderService {
     if (_initialized) return;
 
     tz.initializeTimeZones();
+    // Sans cela, tz.local reste en UTC.
+    final info = await FlutterTimezone.getLocalTimezone();
+    tz.setLocalLocation(tz.getLocation(info.identifier));
 
     const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
     const settings = InitializationSettings(android: androidInit);
@@ -31,6 +35,8 @@ class ReminderService {
         .resolvePlatformSpecificImplementation<
             AndroidFlutterLocalNotificationsPlugin>();
     await androidPlugin?.requestNotificationsPermission();
+    // Android ne modifie pas un canal existant : on supprime l'ancien.
+    await androidPlugin?.deleteNotificationChannel('mybudget_reminders');
 
     _initialized = true;
   }
@@ -56,8 +62,11 @@ class ReminderService {
       _channelId,
       _channelName,
       channelDescription: 'Rappels pour noter dépenses et revenus',
-      importance: Importance.defaultImportance,
-      priority: Priority.defaultPriority,
+      importance: Importance.high, // bannière à l'écran
+      priority: Priority.high,
+      playSound: true,
+      enableVibration: true,
+      category: AndroidNotificationCategory.reminder,
     );
     return const NotificationDetails(android: androidDetails);
   }
@@ -68,8 +77,21 @@ class ReminderService {
     required bool middayEnabled,
     required TimeOfDay middayTime,
     required String userName,
+    bool askExactAlarm = false,
   }) async {
     await init();
+
+    // Alarmes exactes : sans l'autorisation, on reste en mode inexact.
+    final android = _plugin.resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin>();
+    var exact = await android?.canScheduleExactNotifications() ?? false;
+    if (!exact && askExactAlarm && (eveningEnabled || middayEnabled)) {
+      await android?.requestExactAlarmsPermission();
+      exact = await android?.canScheduleExactNotifications() ?? false;
+    }
+    final scheduleMode = exact
+        ? AndroidScheduleMode.exactAllowWhileIdle
+        : AndroidScheduleMode.inexactAllowWhileIdle;
 
     final namePart = userName.trim().isEmpty ? '' : ' ${userName.trim()}';
 
@@ -80,7 +102,7 @@ class ReminderService {
         'Pense à noter tes dépenses et bénéfices du jour.',
         _nextInstanceOf(eveningTime),
         _details(),
-        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        androidScheduleMode: scheduleMode,
         uiLocalNotificationDateInterpretation:
             UILocalNotificationDateInterpretation.absoluteTime,
         matchDateTimeComponents: DateTimeComponents.time,
@@ -96,7 +118,7 @@ class ReminderService {
         'Un achat ou un encaissement à enregistrer cet après-midi ?',
         _nextInstanceOf(middayTime),
         _details(),
-        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        androidScheduleMode: scheduleMode,
         uiLocalNotificationDateInterpretation:
             UILocalNotificationDateInterpretation.absoluteTime,
         matchDateTimeComponents: DateTimeComponents.time,

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/format.dart';
 import '../../core/models.dart';
+import '../../core/providers.dart';
 import '../../core/state.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
@@ -13,12 +14,10 @@ class CategoriesPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final txs = ref.watch(txProvider);
-    final accounts = ref.watch(accountsProvider);
     final categories = ref.watch(categoriesProvider);
     final cur = ref.watch(currencyProvider);
 
     final ov = overviewCents(
-      accounts: accounts,
       categories: categories,
       txs: txs,
       isCurrentMonth: (d) => Period.month.includes(d),
@@ -157,6 +156,7 @@ class _NewCategorySheetState extends ConsumerState<_NewCategorySheet> {
   static const _palette = [
     Color(0xFF2563EB), Color(0xFF38BDF8), Color(0xFF8B5CF6), Color(0xFF14B8A6),
     Color(0xFF22C55E), Color(0xFFF59E0B), Color(0xFFEF4444), Color(0xFFEC4899),
+    Color(0xFFF97316), Color(0xFF92633A),
   ];
   static const _icons = [
     Icons.restaurant_rounded, Icons.directions_car_rounded, Icons.home_rounded, Icons.pets_rounded,
@@ -182,7 +182,7 @@ class _NewCategorySheetState extends ConsumerState<_NewCategorySheet> {
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
       );
 
-  void _create() {
+  Future<void> _create() async {
     final trimmed = name.text.trim();
     if (trimmed.isEmpty) return;
 
@@ -199,7 +199,11 @@ class _NewCategorySheetState extends ConsumerState<_NewCategorySheet> {
       isCustom: true,
     );
 
+    // Enregistre dans la base, sinon la catégorie disparaît au redémarrage.
+    final repo = ref.read(budgetRepoProvider);
     final notifier = ref.read(categoriesProvider.notifier);
+    await repo.upsertCategory(newCat);
+    if (!mounted) return;
     notifier.state = [...notifier.state, newCat];
 
     final messenger = ScaffoldMessenger.of(context);

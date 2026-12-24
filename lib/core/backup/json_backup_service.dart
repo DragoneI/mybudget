@@ -34,7 +34,6 @@ class JsonBackupService {
 
   Future<File> exportToFile() async {
     final prefs = _ref.read(prefsProvider);
-    final accounts = _ref.read(accountsProvider);
     final categories = _ref.read(categoriesProvider);
     final txs = _ref.read(txProvider);
 
@@ -45,16 +44,6 @@ class JsonBackupService {
       'currency': prefs.currency,
       'themeMode': prefs.themeMode.name,
       'userName': prefs.userName,
-      'accounts': [
-        for (final a in accounts)
-          {
-            'id': a.id,
-            'name': a.name,
-            'iconCodePoint': a.icon.codePoint,
-            'initialCents': a.initialCents,
-            'isArchived': a.isArchived,
-          },
-      ],
       'categories': [
         for (final c in categories)
           {
@@ -73,8 +62,6 @@ class JsonBackupService {
             'type': t.type.name,
             'amountCents': t.amountCents,
             'categoryId': t.categoryId,
-            'accountId': t.accountId,
-            'toAccountId': t.toAccountId,
             'date': t.date.toIso8601String(),
             'note': t.note,
           },
@@ -125,27 +112,6 @@ class JsonBackupService {
       _ref.read(userNameProvider.notifier).state = userName.trim();
     }
 
-    final rawAccounts = (decoded['accounts'] as List<dynamic>? ?? const []);
-    final accounts = <Account>[];
-    for (final item in rawAccounts) {
-      if (item is! Map<String, dynamic>) continue;
-      final acc = Account(
-        id: item['id'] as String,
-        name: item['name'] as String,
-        icon: _iconFromCodePoint(
-          item['iconCodePoint'] as int?,
-          fallback: Icons.account_balance_wallet_rounded,
-        ),
-        initialCents: (item['initialCents'] as int?) ?? 0,
-        isArchived: (item['isArchived'] as bool?) ?? false,
-      );
-      accounts.add(acc);
-      await repo.upsertAccount(acc);
-    }
-    if (accounts.isNotEmpty) {
-      _ref.read(accountsProvider.notifier).state = accounts;
-    }
-
     final rawCats = (decoded['categories'] as List<dynamic>? ?? const []);
     final categories = <Category>[];
     for (final item in rawCats) {
@@ -185,8 +151,6 @@ class JsonBackupService {
         ),
         amountCents: (item['amountCents'] as int?) ?? 0,
         categoryId: item['categoryId'] as String,
-        accountId: item['accountId'] as String,
-        toAccountId: item['toAccountId'] as String?,
         date: DateTime.parse(item['date'] as String),
         note: (item['note'] as String?) ?? '',
       );

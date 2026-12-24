@@ -26,7 +26,6 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
 
   Future<void> _start() async {
     final prefs = ref.read(prefsProvider);
-    final repo = ref.read(budgetRepoProvider);
 
     ref.read(currencyProvider.notifier).state = currency;
     await prefs.setCurrency(currency);
@@ -35,24 +34,21 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
     final parsed = double.tryParse(raw);
     final initialCashCents = (parsed != null && parsed > 0) ? eurosToCents(parsed) : 0;
 
-    final currentAccounts = ref.read(accountsProvider);
-    final updatedAccounts = [
-      for (final a in currentAccounts)
-        if (a.id == 'cash')
-          Account(
-            id: a.id,
-            name: a.name,
-            icon: a.icon,
-            initialCents: initialCashCents,
-            isArchived: a.isArchived,
-          )
-        else
-          a,
-    ];
-    ref.read(accountsProvider.notifier).state = updatedAccounts;
-
-    final cashAccount = updatedAccounts.firstWhere((a) => a.id == 'cash');
-    await repo.upsertAccount(cashAccount);
+    if (initialCashCents > 0) {
+      final categories = ref.read(categoriesProvider);
+      final incomeCatId = categories.any((c) => c.id == 'salary')
+          ? 'salary'
+          : categories.firstWhere((c) => c.type == TxType.income).id;
+      final initialTx = Tx(
+        id: 'init_${DateTime.now().microsecondsSinceEpoch}',
+        amountCents: initialCashCents,
+        type: TxType.income,
+        categoryId: incomeCatId,
+        date: DateTime.now(),
+        note: 'Solde initial',
+      );
+      await ref.read(txProvider.notifier).add(initialTx);
+    }
 
     ref.read(onboardingDoneProvider.notifier).state = true;
     await prefs.setOnboardingDone(true);
@@ -148,7 +144,7 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
                                 ),
                                 const SizedBox(height: 16),
                                 Text(
-                                  'Solde actuel en espèces (optionnel)',
+                                  'Solde de départ (optionnel)',
                                   style: TextStyle(color: context.muted),
                                 ),
                                 const SizedBox(height: 8),

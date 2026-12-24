@@ -8,7 +8,6 @@ class AppPrefs {
   static const _kOnboarding = 'onboarding_done';
   static const _kCurrency = 'currency';
   static const _kTheme = 'theme_mode';
-  static const _kLock = 'biometric_lock';
 
   static const _kReminder = 'reminder_enabled';
   static const _kReminderHour = 'reminder_hour';
@@ -35,9 +34,6 @@ class AppPrefs {
 
   Future<void> setThemeMode(ThemeMode mode) =>
       _prefs.setString(_kTheme, mode.name);
-
-  bool get biometricLock => _prefs.getBool(_kLock) ?? false;
-  Future<void> setBiometricLock(bool v) => _prefs.setBool(_kLock, v);
 
   // Rappel principal (soir)
   bool get reminderEnabled => _prefs.getBool(_kReminder) ?? true;

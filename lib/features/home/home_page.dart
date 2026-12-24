@@ -9,6 +9,7 @@ import '../../core/state.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../core/widgets/profile_avatar_button.dart';
+import '../categories/categories_page.dart' show CategoryDetailPage;
 
 class HomePage extends ConsumerStatefulWidget {
   const HomePage({super.key});
@@ -19,7 +20,7 @@ class HomePage extends ConsumerStatefulWidget {
 
 class _HomePageState extends ConsumerState<HomePage> {
   TxType tab = TxType.expense;
-  Period period = Period.month;
+  Period period = Period.values.first; // « Jour » au démarrage
 
   String _greetingForNow() {
     final now = DateTime.now();
@@ -29,22 +30,17 @@ class _HomePageState extends ConsumerState<HomePage> {
   @override
   Widget build(BuildContext context) {
     final txs = ref.watch(txProvider);
-    final accounts = ref.watch(accountsProvider);
     final categories = ref.watch(categoriesProvider);
     final cur = ref.watch(currencyProvider);
-    final acc = ref.watch(accountFilterProvider);
     final userName = ref.watch(userNameProvider).trim();
-    final scoped = acc == null ? txs : txs.where((t) => t.accountId == acc).toList();
 
     final ov = overviewCents(
-      accounts: accounts,
       categories: categories,
       txs: txs,
       isCurrentMonth: (d) => Period.month.includes(d),
-      accountId: acc,
     );
 
-    final inPeriod = scoped.where((t) => t.type == tab && period.includes(t.date)).toList();
+    final inPeriod = txs.where((t) => t.type == tab && period.includes(t.date)).toList();
     final byCat = <String, int>{};
     for (final t in inPeriod) {
       byCat[t.categoryId] = (byCat[t.categoryId] ?? 0) + t.amountCents;
@@ -52,8 +48,14 @@ class _HomePageState extends ConsumerState<HomePage> {
     final entries = byCat.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
     final total = inPeriod.fold<int>(0, (s, t) => s + t.amountCents) / 100.0;
 
+    int sumOf(TxType type) => txs
+        .where((t) => t.type == type && period.includes(t.date))
+        .fold<int>(0, (s, t) => s + t.amountCents);
+    final incomeCents = sumOf(TxType.income);
+    final expenseCents = sumOf(TxType.expense);
+
     final monthByCat = <String, int>{};
-    for (final t in scoped.where((t) => t.type == TxType.expense && Period.month.includes(t.date))) {
+    for (final t in txs.where((t) => t.type == TxType.expense && Period.month.includes(t.date))) {
       monthByCat[t.categoryId] = (monthByCat[t.categoryId] ?? 0) + t.amountCents;
     }
 
@@ -90,24 +92,18 @@ class _HomePageState extends ConsumerState<HomePage> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 20, 20, 100),
         children: [
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(children: [
-              _accountChip('Tous', null, acc),
-              for (final a in accounts) _accountChip(a.name, a.id, acc),
-            ]),
+          AppSegmented<Period>(
+            items: {for (final p in Period.values) p: p.label},
+            value: period,
+            onChanged: (v) => setState(() => period = v),
           ),
+          const SizedBox(height: 12),
+          _BalanceCard(incomeCents: incomeCents, expenseCents: expenseCents, cur: cur),
           const SizedBox(height: 12),
           AppSegmented<TxType>(
             items: const {TxType.expense: 'Dépenses', TxType.income: 'Revenus'},
             value: tab,
             onChanged: (v) => setState(() => tab = v),
-          ),
-          const SizedBox(height: 10),
-          AppSegmented<Period>(
-            items: {for (final p in Period.values) p: p.label},
-            value: period,
-            onChanged: (v) => setState(() => period = v),
           ),
           const SizedBox(height: 16),
           SizedBox(
@@ -150,25 +146,64 @@ class _HomePageState extends ConsumerState<HomePage> {
               child: Center(child: Text('Aucune opération sur cette période', style: TextStyle(color: context.muted))),
             ),
           for (final e in entries)
-            _CategoryRow(
-              cat: catByIdFrom(categories, e.key),
-              amountCents: e.value,
-              monthSpentCents: monthByCat[e.key] ?? 0,
-              cur: cur,
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => CategoryDetailPage(catId: e.key)),
+              ),
+              child: _CategoryRow(
+                cat: catByIdFrom(categories, e.key),
+                amountCents: e.value,
+                monthSpentCents: monthByCat[e.key] ?? 0,
+                cur: cur,
+              ),
             ),
         ],
       ),
     );
   }
+}
 
-  Widget _accountChip(String label, String? id, String? selected) {
-    return Padding(
-      padding: const EdgeInsets.only(right: 8),
-      child: ChoiceChip(
-        label: Text(label),
-        selected: selected == id,
-        showCheckmark: false,
-        onSelected: (_) => ref.read(accountFilterProvider.notifier).state = id,
+class _BalanceCard extends StatelessWidget {
+  const _BalanceCard({
+    required this.incomeCents,
+    required this.expenseCents,
+    required this.cur,
+  });
+
+  final int incomeCents;
+  final int expenseCents;
+  final String cur;
+
+  @override
+  Widget build(BuildContext context) {
+    final net = incomeCents - expenseCents;
+    final netColor = net >= 0 ? AppColors.income : AppColors.danger;
+
+    Widget line(String label, String value, Color? color, {bool bold = false}) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 3),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(label, style: TextStyle(color: bold ? null : context.muted, fontWeight: bold ? FontWeight.w700 : null)),
+              Text(value, style: TextStyle(color: color, fontSize: bold ? 17 : 14, fontWeight: FontWeight.w700)),
+            ],
+          ),
+        );
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: context.isDark ? AppColors.navy : Colors.white,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Column(
+        children: [
+          line('Revenus', money(incomeCents / 100.0, cur), AppColors.income),
+          line('Dépenses', money(expenseCents / 100.0, cur), context.accent),
+          const Divider(height: 14),
+          line(net >= 0 ? 'Bénéfice' : 'Déficit', money(net / 100.0, cur, signed: true), netColor, bold: true),
+        ],
       ),
     );
   }

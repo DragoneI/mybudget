@@ -76,7 +76,6 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
   late TxType type;
   late String expr;
   late String catId;
-  late String accId;
   late DateTime date;
   final note = TextEditingController();
   String? error;
@@ -86,12 +85,10 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
     super.initState();
     final i = widget.initial;
     final allCats = ref.read(categoriesProvider);
-    final allAccs = ref.read(accountsProvider);
 
-    type = (i?.type == TxType.transfer ? TxType.expense : i?.type) ?? TxType.expense;
+    type = i?.type ?? TxType.expense;
     expr = i == null ? '' : plainNum(i.amount);
     catId = i?.categoryId ?? allCats.firstWhere((c) => c.type == type).id;
-    accId = i?.accountId ?? allAccs.first.id;
     date = i?.date ?? DateTime.now();
     note.text = i?.note ?? '';
   }
@@ -158,7 +155,6 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
       amountCents: amountCents,
       type: type,
       categoryId: catId,
-      accountId: accId,
       date: date,
       note: note.text.trim(),
     );
@@ -192,7 +188,6 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
   Widget build(BuildContext context) {
     final cur = ref.watch(currencyProvider);
     final cats = ref.watch(categoriesProvider).where((c) => c.type == type).toList();
-    final accs = ref.watch(accountsProvider);
     final preview = _hasOp ? evalExpr(expr) : null;
 
     return SingleChildScrollView(
@@ -280,13 +275,6 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
           Wrap(
             spacing: 8,
             children: [
-              for (final a in accs)
-                ChoiceChip(
-                  label: Text(a.name),
-                  selected: accId == a.id,
-                  showCheckmark: false,
-                  onSelected: (_) => setState(() => accId = a.id),
-                ),
               ActionChip(
                 avatar: const Icon(Icons.calendar_today_rounded, size: 16),
                 label: Text(frDay(date)),

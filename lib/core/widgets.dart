@@ -258,15 +258,8 @@ class TxTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final cats = ref.watch(categoriesProvider);
-    final accs = ref.watch(accountsProvider);
     final c = catByIdFrom(cats, tx.categoryId);
-    final acc = accountByIdFrom(accs, tx.accountId);
     final isExp = tx.type == TxType.expense;
-    final isTransfer = tx.type == TxType.transfer;
-
-    final subtitle = isTransfer
-        ? '${acc.name} → ${accountByIdFrom(accs, tx.toAccountId ?? tx.accountId).name}'
-        : '${c.name} · ${acc.name}';
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
@@ -284,19 +277,15 @@ class TxTile extends ConsumerWidget {
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
-                Text(subtitle, style: TextStyle(color: context.muted, fontSize: 12)),
+                Text(c.name, style: TextStyle(color: context.muted, fontSize: 12)),
               ],
             ),
           ),
           Text(
-            money(isExp ? -tx.amount : tx.amount, cur, signed: !isTransfer),
+            money(isExp ? -tx.amount : tx.amount, cur, signed: true),
             style: TextStyle(
               fontWeight: FontWeight.w600,
-              color: isTransfer
-                  ? context.muted
-                  : isExp
-                      ? context.accent
-                      : AppColors.income,
+              color: isExp ? context.accent : AppColors.income,
             ),
           ),
         ],

@@ -6,10 +6,8 @@ import 'providers.dart';
 
 final themeModeProvider = StateProvider<ThemeMode>((ref) => ThemeMode.system);
 final currencyProvider = StateProvider<String>((ref) => 'MAD');
-final accountFilterProvider = StateProvider<String?>((ref) => null);
 final onboardingDoneProvider = StateProvider<bool>((ref) => false);
 
-final accountsProvider = StateProvider<List<Account>>((ref) => defaultAccounts);
 final categoriesProvider = StateProvider<List<Category>>((ref) => defaultCategories);
 
 class TxNotifier extends Notifier<List<Tx>> {
@@ -67,40 +65,19 @@ extension PeriodX on Period {
   }
 }
 
-int accountBalanceCents(Account acc, List<Tx> txs) {
-  var total = acc.initialCents;
-  for (final t in txs) {
-    if (t.type == TxType.income && t.accountId == acc.id) total += t.amountCents;
-    if (t.type == TxType.expense && t.accountId == acc.id) total -= t.amountCents;
-    if (t.type == TxType.transfer) {
-      if (t.accountId == acc.id) total -= t.amountCents;
-      if (t.toAccountId == acc.id) total += t.amountCents;
-    }
-  }
-  return total;
-}
-
 ({int balanceCents, int monthExpenseCents, int? budgetCents, double? ratio}) overviewCents({
-  required List<Account> accounts,
   required List<Category> categories,
   required List<Tx> txs,
   required bool Function(DateTime) isCurrentMonth,
-  String? accountId,
 }) {
-  final scopedAccounts = accountId == null
-      ? accounts
-      : accounts.where((a) => a.id == accountId).toList();
-
-  final balanceCents = scopedAccounts.fold<int>(
-    0,
-    (sum, acc) => sum + accountBalanceCents(acc, txs),
-  );
+  final balanceCents = txs.fold<int>(0, (sum, t) {
+    if (t.type == TxType.income) return sum + t.amountCents;
+    if (t.type == TxType.expense) return sum - t.amountCents;
+    return sum;
+  });
 
   final monthExpenseCents = txs
-      .where((t) =>
-          t.type == TxType.expense &&
-          isCurrentMonth(t.date) &&
-          (accountId == null || t.accountId == accountId))
+      .where((t) => t.type == TxType.expense && isCurrentMonth(t.date))
       .fold<int>(0, (sum, t) => sum + t.amountCents);
 
   final limitedCats = categories
