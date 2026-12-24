@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/database/app_database.dart';
 import 'core/database/budget_repository.dart';
+import 'core/i18n.dart';
 import 'core/models.dart';
 import 'core/notifications/reminder_service.dart';
 import 'core/prefs.dart';
@@ -22,6 +23,7 @@ Future<void> main() async {
 
   final sp = await SharedPreferences.getInstance();
   final prefs = AppPrefs(sp);
+  final initialLocale = AppLocale.fromCode(sp.getString('app_locale'));
 
   final db = AppDatabase();
   final repo = BudgetRepository(db);
@@ -36,7 +38,7 @@ Future<void> main() async {
         userNameProvider.overrideWith((ref) => prefs.userName),
         avatarPathProvider.overrideWith((ref) => prefs.avatarPath),
         prefsProvider.overrideWithValue(prefs),
-        budgetRepoProvider.overrideWithValue(repo),
+        localeProvider.overrideWith((ref) => initialLocale),
         themeModeProvider.overrideWith((ref) => prefs.themeMode),
         currencyProvider.overrideWith((ref) => prefs.currency),
         onboardingDoneProvider.overrideWith((ref) => prefs.onboardingDone),
@@ -87,26 +89,31 @@ class _MyBudgetAppState extends ConsumerState<MyBudgetApp> {
   Widget build(BuildContext context) {
     final mode = ref.watch(themeModeProvider);
     final done = ref.watch(onboardingDoneProvider);
+    final appLocale = ref.watch(localeProvider);
 
     return MaterialApp(
-      title: 'myBudget',
+      title: tr(ref, 'app_title'),
       debugShowCheckedModeBanner: false,
+      locale: appLocale.locale,
       theme: buildTheme(Brightness.light),
       darkTheme: buildTheme(Brightness.dark),
       themeMode: mode,
       builder: (context, child) {
         final dark = Theme.of(context).brightness == Brightness.dark;
-        return AnnotatedRegion<SystemUiOverlayStyle>(
-          value: SystemUiOverlayStyle(
-            statusBarColor: Colors.transparent,
-            statusBarIconBrightness: Brightness.light,
-            statusBarBrightness: Brightness.dark,
-            systemNavigationBarColor: Colors.transparent,
-            systemNavigationBarDividerColor: Colors.transparent,
-            systemNavigationBarContrastEnforced: false,
-            systemNavigationBarIconBrightness: dark ? Brightness.light : Brightness.dark,
+        return Directionality(
+          textDirection: appLocale.isRtl ? TextDirection.rtl : TextDirection.ltr,
+          child: AnnotatedRegion<SystemUiOverlayStyle>(
+            value: SystemUiOverlayStyle(
+              statusBarColor: Colors.transparent,
+              statusBarIconBrightness: Brightness.light,
+              statusBarBrightness: Brightness.dark,
+              systemNavigationBarColor: Colors.transparent,
+              systemNavigationBarDividerColor: Colors.transparent,
+              systemNavigationBarContrastEnforced: false,
+              systemNavigationBarIconBrightness: dark ? Brightness.light : Brightness.dark,
+            ),
+            child: child!,
           ),
-          child: child!,
         );
       },
       home: done ? const MainShell() : const OnboardingPage(),

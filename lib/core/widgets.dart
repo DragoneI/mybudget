@@ -264,6 +264,7 @@ class TxTile extends ConsumerWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
+        
         children: [
           IconTile(icon: c.icon, color: c.color),
           const SizedBox(width: 12),

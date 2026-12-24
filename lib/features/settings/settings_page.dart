@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/backup/json_backup_service.dart';
+import '../../core/i18n.dart';
 import '../../core/notifications/reminder_service.dart';
 import '../../core/providers.dart';
 import '../../core/state.dart';
@@ -57,7 +59,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Échec de l’export JSON.')),
+        const SnackBar(content: Text('JSON export failed.')),
       );
     } finally {
       if (mounted) setState(() => _busyBackup = false);
@@ -72,12 +74,12 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       final count = await JsonBackupService(ref).importFromPicker(repo);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Sauvegarde restaurée ($count opérations).')),
+        SnackBar(content: Text('Backup restored ($count).')),
       );
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Fichier JSON invalide ou illisible.')),
+        const SnackBar(content: Text('Invalid or unreadable JSON file.')),
       );
     } finally {
       if (mounted) setState(() => _busyBackup = false);
@@ -96,10 +98,11 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   Widget build(BuildContext context) {
     final cur = ref.watch(currencyProvider);
     final mode = ref.watch(themeModeProvider);
+    final currentLocale = ref.watch(localeProvider);
     final prefs = ref.read(prefsProvider);
 
     return HeaderScaffold(
-      title: 'Réglages',
+      title: tr(ref, 'settings'),
       trailing: const ProfileAvatarButton(radius: 20),
       // Material : évite l'erreur « ListTile ink splashes may be invisible ».
       body: Material(
@@ -107,12 +110,30 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
           children: [
-            _section('Apparence'),
+            _section(tr(ref, 'language')),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final l in AppLocale.values)
+                  ChoiceChip(
+                    label: Text(l.label),
+                    selected: currentLocale == l,
+                    showCheckmark: false,
+                    onSelected: (_) async {
+                      ref.read(localeProvider.notifier).state = l;
+                      final sp = await SharedPreferences.getInstance();
+                      await sp.setString('app_locale', l.code);
+                    },
+                  ),
+              ],
+            ),
+            _section(tr(ref, 'appearance')),
             AppSegmented<ThemeMode>(
-              items: const {
-                ThemeMode.system: 'Auto',
-                ThemeMode.light: 'Clair',
-                ThemeMode.dark: 'Sombre',
+              items: {
+                ThemeMode.system: tr(ref, 'auto'),
+                ThemeMode.light: tr(ref, 'light'),
+                ThemeMode.dark: tr(ref, 'dark'),
               },
               value: mode,
               onChanged: (m) async {
@@ -120,7 +141,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 await prefs.setThemeMode(m);
               },
             ),
-            _section('Devise'),
+            _section(tr(ref, 'currency')),
             Wrap(
               spacing: 8,
               children: [
@@ -136,10 +157,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   ),
               ],
             ),
-            _section('Rappels quotidiens'),
+            _section(tr(ref, 'reminders')),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('Rappel du soir (dépenses & bénéfices)'),
+              title: Text(tr(ref, 'evening_reminder')),
               value: eveningReminder,
               onChanged: (v) async {
                 setState(() => eveningReminder = v);
@@ -151,7 +172,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               contentPadding: EdgeInsets.zero,
               enabled: eveningReminder,
               leading: const Icon(Icons.schedule_rounded),
-              title: const Text('Heure du rappel du soir'),
+              title: Text(tr(ref, 'evening_time')),
               trailing: Text(
                 eveningTime.format(context),
                 style: const TextStyle(fontWeight: FontWeight.w600),
@@ -170,7 +191,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('Deuxième rappel (midi / après-midi)'),
+              title: Text(tr(ref, 'midday_reminder')),
               value: middayReminder,
               onChanged: (v) async {
                 setState(() => middayReminder = v);
@@ -182,7 +203,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               contentPadding: EdgeInsets.zero,
               enabled: middayReminder,
               leading: const Icon(Icons.wb_sunny_outlined),
-              title: const Text('Heure du deuxième rappel'),
+              title: Text(tr(ref, 'midday_time')),
               trailing: Text(
                 middayTime.format(context),
                 style: const TextStyle(fontWeight: FontWeight.w600),
@@ -199,21 +220,21 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 }
               },
             ),
-            _section('Sauvegarde'),
+            _section(tr(ref, 'backup')),
             ListTile(
               contentPadding: EdgeInsets.zero,
               enabled: !_busyBackup,
               leading: const Icon(Icons.upload_file_rounded),
-              title: const Text('Exporter mes données'),
-              subtitle: const Text('Fichier .json (partage local)'),
+              title: Text(tr(ref, 'export_data')),
+              subtitle: Text(tr(ref, 'export_sub')),
               onTap: _exportJson,
             ),
             ListTile(
               contentPadding: EdgeInsets.zero,
               enabled: !_busyBackup,
               leading: const Icon(Icons.download_rounded),
-              title: const Text('Importer une sauvegarde'),
-              subtitle: const Text('Restaurer un fichier .json'),
+              title: Text(tr(ref, 'import_data')),
+              subtitle: Text(tr(ref, 'import_sub')),
               onTap: _importJson,
             ),
           ],
