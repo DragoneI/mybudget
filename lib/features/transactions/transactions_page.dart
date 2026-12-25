@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/format.dart';
+import '../../core/i18n.dart';
 import '../../core/models.dart';
 import '../../core/state.dart';
 import '../../core/theme.dart';
@@ -23,13 +24,16 @@ class _TransactionsPageState extends ConsumerState<TransactionsPage> {
   Widget build(BuildContext context) {
     final categories = ref.watch(categoriesProvider);
     final cur = ref.watch(currencyProvider);
+    final appLocale = ref.watch(localeProvider);
     final q = query.trim().toLowerCase().replaceAll(',', '.');
 
     final list = ref.watch(txProvider).where((t) {
       if (catFilter != null && t.categoryId != catFilter) return false;
       if (q.isEmpty) return true;
+      final cat = catByIdFrom(categories, t.categoryId);
       return t.note.toLowerCase().contains(q) ||
-         catByIdFrom(categories, t.categoryId).name.toLowerCase().contains(q) ||
+          cat.name.toLowerCase().contains(q) ||
+          cat.localizedName(appLocale).toLowerCase().contains(q) ||
           t.amount.toStringAsFixed(2).contains(q);
     }).toList();
 
@@ -40,7 +44,7 @@ class _TransactionsPageState extends ConsumerState<TransactionsPage> {
     final days = groups.keys.toList()..sort((a, b) => b.compareTo(a));
 
     return HeaderScaffold(
-      title: 'Historique',
+      title: tr(ref, 'history'),
       header: [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -48,7 +52,7 @@ class _TransactionsPageState extends ConsumerState<TransactionsPage> {
             onChanged: (v) => setState(() => query = v),
             style: const TextStyle(color: AppColors.navy),
             decoration: InputDecoration(
-              hintText: 'Rechercher une note, un montant…',
+              hintText: tr(ref, 'search_hint'),
               hintStyle: const TextStyle(color: Colors.black45, fontSize: 14),
               prefixIcon: const Icon(Icons.search_rounded, color: Colors.black45),
               isDense: true,
@@ -67,21 +71,24 @@ class _TransactionsPageState extends ConsumerState<TransactionsPage> {
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
               children: [
-                _chip('Toutes', null),
-                for (final c in categories) _chip(c.name, c.id),
+                _chip(tr(ref, 'all'), null),
+                for (final c in categories) _chip(c.localizedName(appLocale), c.id),
               ],
             ),
           ),
           Expanded(
             child: list.isEmpty
-                ? Center(child: Text('Aucune opération trouvée', style: TextStyle(color: context.muted)))
+                ? Center(child: Text(tr(ref, 'no_tx_found'), style: TextStyle(color: context.muted)))
                 : ListView(
                     padding: const EdgeInsets.fromLTRB(20, 0, 20, 100),
                     children: [
                       for (final d in days) ...[
                         Padding(
                           padding: const EdgeInsets.only(top: 14, bottom: 4),
-                          child: Text(frDay(d), style: TextStyle(color: context.muted, fontWeight: FontWeight.w600)),
+                          child: Text(
+                            localizedDay(d, appLocale),
+                            style: TextStyle(color: context.muted, fontWeight: FontWeight.w600),
+                          ),
                         ),
                         for (final t in groups[d]!) _dismissible(t, cur),
                       ],
@@ -122,8 +129,11 @@ class _TransactionsPageState extends ConsumerState<TransactionsPage> {
         notifier.remove(t.id);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: const Text('Opération supprimée'),
-            action: SnackBarAction(label: 'Annuler', onPressed: () => notifier.add(t)),
+            content: Text(tr(ref, 'tx_deleted')),
+            action: SnackBarAction(
+              label: tr(ref, 'undo'),
+              onPressed: () => notifier.add(t),
+            ),
           ),
         );
       },

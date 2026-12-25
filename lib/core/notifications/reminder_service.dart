@@ -13,7 +13,7 @@ class ReminderService {
 
   static const int _idEvening = 1001;
   static const int _idMidday = 1002;
-  static const String _channelId = 'mybudget_reminders_v2';
+  static const String _channelId = 'mybudget_reminders_v3';
   static const String _channelName = 'Rappels quotidiens';
 
   bool _initialized = false;
@@ -26,7 +26,8 @@ class ReminderService {
     final info = await FlutterTimezone.getLocalTimezone();
     tz.setLocalLocation(tz.getLocation(info.identifier));
 
-    const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
+    const androidInit =
+        AndroidInitializationSettings('@drawable/ic_stat_notification');
     const settings = InitializationSettings(android: androidInit);
 
     await _plugin.initialize(settings);
@@ -35,8 +36,9 @@ class ReminderService {
         .resolvePlatformSpecificImplementation<
             AndroidFlutterLocalNotificationsPlugin>();
     await androidPlugin?.requestNotificationsPermission();
-    // Android ne modifie pas un canal existant : on supprime l'ancien.
+    // Android ne modifie pas un canal existant : on supprime les anciens.
     await androidPlugin?.deleteNotificationChannel('mybudget_reminders');
+    await androidPlugin?.deleteNotificationChannel('mybudget_reminders_v2');
 
     _initialized = true;
   }

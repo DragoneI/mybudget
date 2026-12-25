@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme.dart';
 import '../add/add_transaction_sheet.dart';
@@ -8,15 +9,10 @@ import '../home/home_page.dart';
 import '../settings/settings_page.dart';
 import '../transactions/transactions_page.dart';
 
-class MainShell extends StatefulWidget {
+final shellTabIndexProvider = StateProvider<int>((ref) => 0);
+
+class MainShell extends ConsumerWidget {
   const MainShell({super.key});
-
-  @override
-  State<MainShell> createState() => _MainShellState();
-}
-
-class _MainShellState extends State<MainShell> {
-  int index = 0;
 
   static const _icons = [
     Icons.home_rounded,
@@ -27,7 +23,9 @@ class _MainShellState extends State<MainShell> {
   ];
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final index = ref.watch(shellTabIndexProvider);
+
     return Scaffold(
       body: IndexedStack(
         index: index,
@@ -64,7 +62,7 @@ class _MainShellState extends State<MainShell> {
                 for (var i = 0; i < _icons.length; i++)
                   GestureDetector(
                     behavior: HitTestBehavior.opaque,
-                    onTap: () => setState(() => index = i),
+                    onTap: () => ref.read(shellTabIndexProvider.notifier).state = i,
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 200),
                       width: 48,
@@ -73,7 +71,10 @@ class _MainShellState extends State<MainShell> {
                         color: index == i ? context.strong : Colors.transparent,
                         borderRadius: BorderRadius.circular(16),
                       ),
-                      child: Icon(_icons[i], color: index == i ? Colors.white : context.ink),
+                      child: Icon(
+                        _icons[i],
+                        color: index == i ? Colors.white : context.ink,
+                      ),
                     ),
                   ),
               ],

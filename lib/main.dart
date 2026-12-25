@@ -13,6 +13,7 @@ import 'core/prefs.dart';
 import 'core/providers.dart';
 import 'core/state.dart';
 import 'core/theme.dart';
+import 'core/widgets/video_splash_screen.dart';
 import 'features/onboarding/onboarding_page.dart';
 import 'features/shell/main_shell.dart';
 
@@ -48,8 +49,6 @@ Future<void> main() async {
     ),
   );
 
-  // Reprogramme les rappels à chaque lancement (après runApp pour ne pas
-  // bloquer le premier écran pendant la demande de permission).
   try {
     await ReminderService.instance.syncReminders(
       eveningEnabled: prefs.reminderEnabled,
@@ -116,7 +115,33 @@ class _MyBudgetAppState extends ConsumerState<MyBudgetApp> {
           ),
         );
       },
-      home: done ? const MainShell() : const OnboardingPage(),
+      home: _AppEntryGate(
+        child: done ? const MainShell() : const OnboardingPage(),
+      ),
     );
+  }
+}
+
+class _AppEntryGate extends StatefulWidget {
+  const _AppEntryGate({required this.child});
+  final Widget child;
+
+  @override
+  State<_AppEntryGate> createState() => _AppEntryGateState();
+}
+
+class _AppEntryGateState extends State<_AppEntryGate> {
+  bool _showSplash = true;
+
+  @override
+  Widget build(BuildContext context) {
+    if (_showSplash) {
+      return VideoSplashScreen(
+        onFinished: () {
+          if (mounted) setState(() => _showSplash = false);
+        },
+      );
+    }
+    return widget.child;
   }
 }

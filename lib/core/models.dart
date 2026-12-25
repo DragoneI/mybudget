@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'i18n.dart';
+
 enum TxType { expense, income }
 
 class Category {
@@ -20,6 +22,67 @@ class Category {
   final TxType type;
   final int? monthlyLimitCents;
   final bool isCustom;
+
+  String localizedName(AppLocale locale) {
+    if (isCustom) return name;
+    const map = <String, Map<AppLocale, String>>{
+      'food': {
+        AppLocale.en: 'Food',
+        AppLocale.fr: 'Alimentation',
+        AppLocale.ar: 'الطعام',
+        AppLocale.es: 'Comida',
+      },
+      'transport': {
+        AppLocale.en: 'Transport',
+        AppLocale.fr: 'Transport',
+        AppLocale.ar: 'النقل',
+        AppLocale.es: 'Transporte',
+      },
+      'health': {
+        AppLocale.en: 'Health',
+        AppLocale.fr: 'Santé',
+        AppLocale.ar: 'الصحة',
+        AppLocale.es: 'Salud',
+      },
+      'groceries': {
+        AppLocale.en: 'Groceries',
+        AppLocale.fr: 'Courses',
+        AppLocale.ar: 'البقالة',
+        AppLocale.es: 'Compras',
+      },
+      'rent': {
+        AppLocale.en: 'Rent',
+        AppLocale.fr: 'Loyer',
+        AppLocale.ar: 'الإيجار',
+        AppLocale.es: 'Alquiler',
+      },
+      'coffee': {
+        AppLocale.en: 'Coffee',
+        AppLocale.fr: 'Café',
+        AppLocale.ar: 'قهوة',
+        AppLocale.es: 'Café',
+      },
+      'fun': {
+        AppLocale.en: 'Fun',
+        AppLocale.fr: 'Loisirs',
+        AppLocale.ar: 'ترفيه',
+        AppLocale.es: 'Ocio',
+      },
+      'salary': {
+        AppLocale.en: 'Salary',
+        AppLocale.fr: 'Salaire',
+        AppLocale.ar: 'الراتب',
+        AppLocale.es: 'Salario',
+      },
+      'freelance': {
+        AppLocale.en: 'Freelance',
+        AppLocale.fr: 'Freelance',
+        AppLocale.ar: 'عمل حر',
+        AppLocale.es: 'Autónomo',
+      },
+    };
+    return map[id]?[locale] ?? name;
+  }
 }
 
 class Tx {

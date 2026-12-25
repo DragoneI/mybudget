@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/format.dart';
+import '../../core/i18n.dart';
 import '../../core/models.dart';
 import '../../core/state.dart';
 import '../../core/theme.dart';
@@ -18,6 +19,7 @@ class AnalysisPage extends ConsumerWidget {
     final txs = ref.watch(txProvider);
     final categories = ref.watch(categoriesProvider);
     final cur = ref.watch(currencyProvider);
+    final appLocale = ref.watch(localeProvider);
     final now = DateTime.now();
 
     final months = [for (var i = 5; i >= 0; i--) DateTime(now.year, now.month - i, 1)];
@@ -44,16 +46,16 @@ class AnalysisPage extends ConsumerWidget {
     final ratio = totalInc == 0 ? 0.0 : totalExp / totalInc;
 
     return HeaderScaffold(
-      title: 'Analyse',
+      title: tr(ref, 'analysis'),
       header: [
         SummaryHeader(
-          leftLabel: 'Revenus (6 mois)',
+          leftLabel: tr(ref, 'income_6m'),
           leftValue: money(totalInc, cur),
-          rightLabel: 'Dépenses (6 mois)',
+          rightLabel: tr(ref, 'expenses_6m'),
           rightValue: money(-totalExp, cur),
           progress: ratio,
           progressRight: money(totalInc, cur),
-          message: '${(ratio * 100).round()}% de vos revenus ont été dépensés.',
+          message: tr(ref, 'pct_income_spent', params: {'pct': '${(ratio * 100).round()}'}),
         ),
       ],
       body: ListView(
@@ -65,9 +67,9 @@ class AnalysisPage extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Padding(
-                  padding: EdgeInsets.only(left: 8, bottom: 12),
-                  child: Text('Revenus & Dépenses', style: TextStyle(fontWeight: FontWeight.w600)),
+                Padding(
+                  padding: const EdgeInsets.only(left: 8, bottom: 12),
+                  child: Text(tr(ref, 'income_vs_expenses'), style: const TextStyle(fontWeight: FontWeight.w600)),
                 ),
                 SizedBox(
                   height: 220,
@@ -102,8 +104,10 @@ class AnalysisPage extends ConsumerWidget {
                             getTitlesWidget: (v, meta) => SideTitleWidget(
                               axisSide: meta.axisSide,
                               space: 6,
-                              child: Text(frMonthShort(months[v.toInt()].month),
-                                  style: TextStyle(fontSize: 10, color: context.muted)),
+                              child: Text(
+                                localizedMonthShort(months[v.toInt()].month, appLocale),
+                                style: TextStyle(fontSize: 10, color: context.muted),
+                              ),
                             ),
                           ),
                         ),
@@ -127,23 +131,23 @@ class AnalysisPage extends ConsumerWidget {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    _legend(AppColors.sky, 'Revenus', context),
+                    _legend(AppColors.sky, tr(ref, 'income_plural'), context),
                     const SizedBox(width: 20),
-                    _legend(AppColors.blue, 'Dépenses', context),
+                    _legend(AppColors.blue, tr(ref, 'expense_plural'), context),
                   ],
                 ),
               ],
             ),
           ),
           const SizedBox(height: 20),
-          const Text('Top catégories', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+          Text(tr(ref, 'top_categories'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
           const SizedBox(height: 8),
           for (final e in top.take(5))
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: Row(
                 children: [
-                  IconTile(icon: catByIdFrom(categories, e.key).icon, color:catByIdFrom(categories, e.key).color, size: 40),
+                  IconTile(icon: catByIdFrom(categories, e.key).icon, color: catByIdFrom(categories, e.key).color, size: 40),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
@@ -152,7 +156,10 @@ class AnalysisPage extends ConsumerWidget {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(catByIdFrom(categories, e.key).name, style: const TextStyle(fontWeight: FontWeight.w600)),
+                            Text(
+                              catByIdFrom(categories, e.key).localizedName(appLocale),
+                              style: const TextStyle(fontWeight: FontWeight.w600),
+                            ),
                             Text(money(e.value / 100.0, cur), style: const TextStyle(fontWeight: FontWeight.w600)),
                           ],
                         ),
@@ -161,7 +168,7 @@ class AnalysisPage extends ConsumerWidget {
                           value: e.value / topMax,
                           minHeight: 6,
                           borderRadius: BorderRadius.circular(3),
-                          color:catByIdFrom(categories, e.key).color,
+                          color: catByIdFrom(categories, e.key).color,
                           backgroundColor: context.muted.withValues(alpha: .15),
                         ),
                       ],

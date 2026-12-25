@@ -25,16 +25,7 @@ dependencies:
   share_plus: ^10.1.4
   file_picker: ^8.1.2
   image_picker: ^1.1.2
-
-  # --- Phase 2 : base de données & sécurité (à décommenter plus tard) ---
-  # drift: ^2.20.0
-  # sqlite3_flutter_libs: ^0.5.24
-  # path_provider: ^2.1.4
-  # local_auth: ^2.3.0
-  # flutter_local_notifications: ^17.2.2
-  # timezone: ^0.9.4
-  # share_plus: ^10.0.0
-  # file_picker: ^8.1.2
+  video_player: ^2.9.2          # vidéo splash au démarrage
 
 dev_dependencies:
   flutter_test:
@@ -43,13 +34,12 @@ dev_dependencies:
   flutter_launcher_icons: ^0.14.1   # génère l'icône Android depuis assets/icon/
   drift_dev: ^2.36.0
   build_runner: ^2.17.2
-  # drift_dev: ^2.20.0
-  # build_runner: ^2.4.11
 
 flutter:
   uses-material-design: true
   assets:
     - assets/icon/
+    - assets/icon/splash/mybudget_splash.mp4
   # Police Poppins (comme dans les maquettes) : télécharge-la sur fonts.google.com,
   # copie les .ttf dans assets/fonts/ puis décommente ce bloc.
   # fonts:

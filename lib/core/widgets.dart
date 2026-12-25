@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'state.dart';
+
+import '../features/shell/main_shell.dart';
 import 'format.dart';
+import 'i18n.dart';
 import 'models.dart';
+import 'state.dart';
 import 'theme.dart';
+import 'widgets/profile_avatar_button.dart';
 
 /// Page type des maquettes : en-tête bleu nuit + grande feuille arrondie.
 class HeaderScaffold extends StatelessWidget {
@@ -27,10 +31,12 @@ class HeaderScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final avatar = trailing ??
-        const CircleAvatar(
+        ProfileAvatarButton(
           radius: 18,
-          backgroundColor: Colors.white,
-          child: Icon(Icons.person_rounded, color: AppColors.navy, size: 20),
+          onTap: () {
+            final container = ProviderScope.containerOf(context, listen: false);
+            container.read(shellTabIndexProvider.notifier).state = 4;
+          },
         );
     return Scaffold(
       backgroundColor: AppColors.navy,
@@ -46,8 +52,14 @@ class HeaderScaffold extends StatelessWidget {
                       SizedBox(width: 40, child: leading),
                       Expanded(
                         child: Center(
-                          child: Text(title,
-                              style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w600)),
+                          child: Text(
+                            title,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 18,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
                         ),
                       ),
                       const SizedBox(width: 4),
@@ -101,7 +113,11 @@ class SummaryHeader extends StatelessWidget {
             child: Row(
               children: [
                 Expanded(child: _Stat(leftLabel, leftValue, Colors.white)),
-                Container(width: 1, color: Colors.white24, margin: const EdgeInsets.symmetric(horizontal: 16)),
+                Container(
+                  width: 1,
+                  color: Colors.white24,
+                  margin: const EdgeInsets.symmetric(horizontal: 16),
+                ),
                 Expanded(child: _Stat(rightLabel, rightValue, const Color(0xFF60A5FA))),
               ],
             ),
@@ -115,7 +131,12 @@ class SummaryHeader extends StatelessWidget {
             Row(children: [
               const Icon(Icons.info_outline_rounded, size: 14, color: Colors.white70),
               const SizedBox(width: 6),
-              Expanded(child: Text(message!, style: const TextStyle(color: Colors.white70, fontSize: 12))),
+              Expanded(
+                child: Text(
+                  message!,
+                  style: const TextStyle(color: Colors.white70, fontSize: 12),
+                ),
+              ),
             ]),
           ],
         ],
@@ -139,7 +160,10 @@ class _Stat extends StatelessWidget {
         FittedBox(
           fit: BoxFit.scaleDown,
           alignment: Alignment.centerLeft,
-          child: Text(value, style: TextStyle(color: color, fontSize: 22, fontWeight: FontWeight.w700)),
+          child: Text(
+            value,
+            style: TextStyle(color: color, fontSize: 22, fontWeight: FontWeight.w700),
+          ),
         ),
       ],
     );
@@ -174,7 +198,10 @@ class _ProgressPill extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 10),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [Text('${(progress * 100).round()}%', style: style), Text(right, style: style)],
+              children: [
+                Text('${(progress * 100).round()}%', style: style),
+                Text(right, style: style),
+              ],
             ),
           ),
         ],
@@ -184,7 +211,12 @@ class _ProgressPill extends StatelessWidget {
 }
 
 class AppSegmented<T> extends StatelessWidget {
-  const AppSegmented({super.key, required this.items, required this.value, required this.onChanged});
+  const AppSegmented({
+    super.key,
+    required this.items,
+    required this.value,
+    required this.onChanged,
+  });
   final Map<T, String> items;
   final T value;
   final ValueChanged<T> onChanged;
@@ -258,13 +290,14 @@ class TxTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final cats = ref.watch(categoriesProvider);
+    final appLocale = ref.watch(localeProvider);
     final c = catByIdFrom(cats, tx.categoryId);
+    final catLabel = c.localizedName(appLocale);
     final isExp = tx.type == TxType.expense;
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
-        
         children: [
           IconTile(icon: c.icon, color: c.color),
           const SizedBox(width: 12),
@@ -273,12 +306,12 @@ class TxTile extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  tx.note.isEmpty ? c.name : tx.note,
+                  tx.note.isEmpty ? catLabel : tx.note,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
-                Text(c.name, style: TextStyle(color: context.muted, fontSize: 12)),
+                Text(catLabel, style: TextStyle(color: context.muted, fontSize: 12)),
               ],
             ),
           ),

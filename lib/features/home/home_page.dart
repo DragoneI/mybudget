@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/format.dart';
+import '../../core/i18n.dart';
 import '../../core/models.dart';
 import '../../core/providers.dart';
 import '../../core/state.dart';
@@ -22,9 +23,24 @@ class _HomePageState extends ConsumerState<HomePage> {
   TxType tab = TxType.expense;
   Period period = Period.values.first; // « Jour » au démarrage
 
-  String _greetingForNow() {
+  String _greetingForNow(WidgetRef ref) {
     final now = DateTime.now();
-    return now.hour >= 19 ? 'Bonsoir' : 'Bonjour';
+    return now.hour >= 19
+        ? tr(ref, 'greeting_evening')
+        : tr(ref, 'greeting_morning');
+  }
+
+  String _periodLabel(WidgetRef ref, Period p) {
+    switch (p) {
+      case Period.day:
+        return tr(ref, 'period_day');
+      case Period.week:
+        return tr(ref, 'period_week');
+      case Period.month:
+        return tr(ref, 'period_month');
+      case Period.year:
+        return tr(ref, 'period_year');
+    }
   }
 
   @override
@@ -61,14 +77,15 @@ class _HomePageState extends ConsumerState<HomePage> {
 
     final ratio = ov.ratio;
     final msg = ratio == null
-        ? 'Définissez un plafond sur vos catégories pour suivre votre budget.'
+        ? tr(ref, 'budget_set_hint')
         : ratio < .8
-            ? '${(ratio * 100).round()}% du budget mensuel utilisé, tout va bien.'
+            ? tr(ref, 'budget_ok', params: {'pct': '${(ratio * 100).round()}'})
             : ratio < 1
-                ? 'Attention : vous approchez du budget mensuel.'
-                : 'Budget mensuel dépassé !';
+                ? tr(ref, 'budget_warn')
+                : tr(ref, 'budget_over');
 
-    final greeting = userName.isEmpty ? _greetingForNow() : '${_greetingForNow()} $userName';
+    final greetingBase = _greetingForNow(ref);
+    final greeting = userName.isEmpty ? greetingBase : '$greetingBase $userName';
 
     return HeaderScaffold(
       trailing: const ProfileAvatarButton(radius: 20),
@@ -80,9 +97,9 @@ class _HomePageState extends ConsumerState<HomePage> {
       ),
       header: [
         SummaryHeader(
-          leftLabel: 'Solde total',
+          leftLabel: tr(ref, 'total_balance'),
           leftValue: money(ov.balanceCents / 100.0, cur),
-          rightLabel: 'Dépenses du mois',
+          rightLabel: tr(ref, 'month_expenses'),
           rightValue: money(-(ov.monthExpenseCents / 100.0), cur),
           progress: ratio,
           progressRight: ov.budgetCents == null ? null : money(ov.budgetCents! / 100.0, cur),
@@ -93,15 +110,26 @@ class _HomePageState extends ConsumerState<HomePage> {
         padding: const EdgeInsets.fromLTRB(20, 20, 20, 100),
         children: [
           AppSegmented<Period>(
-            items: {for (final p in Period.values) p: p.label},
+            items: {for (final p in Period.values) p: _periodLabel(ref, p)},
             value: period,
             onChanged: (v) => setState(() => period = v),
           ),
           const SizedBox(height: 12),
-          _BalanceCard(incomeCents: incomeCents, expenseCents: expenseCents, cur: cur),
+          _BalanceCard(
+            incomeCents: incomeCents,
+            expenseCents: expenseCents,
+            cur: cur,
+            incomeLabel: tr(ref, 'income_plural'),
+            expenseLabel: tr(ref, 'expense_plural'),
+            profitLabel: tr(ref, 'profit'),
+            deficitLabel: tr(ref, 'deficit'),
+          ),
           const SizedBox(height: 12),
           AppSegmented<TxType>(
-            items: const {TxType.expense: 'Dépenses', TxType.income: 'Revenus'},
+            items: {
+              TxType.expense: tr(ref, 'expense_plural'),
+              TxType.income: tr(ref, 'income_plural'),
+            },
             value: tab,
             onChanged: (v) => setState(() => tab = v),
           ),
@@ -131,8 +159,10 @@ class _HomePageState extends ConsumerState<HomePage> {
                 Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(tab == TxType.expense ? 'Total dépenses' : 'Total revenus',
-                        style: TextStyle(color: context.muted, fontSize: 12)),
+                    Text(
+                      tab == TxType.expense ? tr(ref, 'total_expenses') : tr(ref, 'total_income'),
+                      style: TextStyle(color: context.muted, fontSize: 12),
+                    ),
                     Text(money(total, cur), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
                   ],
                 ),
@@ -143,7 +173,12 @@ class _HomePageState extends ConsumerState<HomePage> {
           if (entries.isEmpty)
             Padding(
               padding: const EdgeInsets.all(24),
-              child: Center(child: Text('Aucune opération sur cette période', style: TextStyle(color: context.muted))),
+              child: Center(
+                child: Text(
+                  tr(ref, 'no_tx_period'),
+                  style: TextStyle(color: context.muted),
+                ),
+              ),
             ),
           for (final e in entries)
             GestureDetector(
@@ -169,11 +204,19 @@ class _BalanceCard extends StatelessWidget {
     required this.incomeCents,
     required this.expenseCents,
     required this.cur,
+    required this.incomeLabel,
+    required this.expenseLabel,
+    required this.profitLabel,
+    required this.deficitLabel,
   });
 
   final int incomeCents;
   final int expenseCents;
   final String cur;
+  final String incomeLabel;
+  final String expenseLabel;
+  final String profitLabel;
+  final String deficitLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -199,10 +242,10 @@ class _BalanceCard extends StatelessWidget {
       ),
       child: Column(
         children: [
-          line('Revenus', money(incomeCents / 100.0, cur), AppColors.income),
-          line('Dépenses', money(expenseCents / 100.0, cur), context.accent),
+          line(incomeLabel, money(incomeCents / 100.0, cur), AppColors.income),
+          line(expenseLabel, money(expenseCents / 100.0, cur), context.accent),
           const Divider(height: 14),
-          line(net >= 0 ? 'Bénéfice' : 'Déficit', money(net / 100.0, cur, signed: true), netColor, bold: true),
+          line(net >= 0 ? profitLabel : deficitLabel, money(net / 100.0, cur, signed: true), netColor, bold: true),
         ],
       ),
     );

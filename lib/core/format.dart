@@ -1,5 +1,7 @@
 import 'package:intl/intl.dart';
 
+import 'i18n.dart';
+
 String money(double v, String cur, {bool signed = false}) {
   final n = NumberFormat('#,##0.00', 'fr_FR')
       .format(v.abs())
@@ -16,10 +18,79 @@ String plainNum(double v) {
   return s;
 }
 
-const _days = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
-const _months = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+const _daysFr = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
+const _monthsFr = [
+  'janv.',
+  'févr.',
+  'mars',
+  'avr.',
+  'mai',
+  'juin',
+  'juil.',
+  'août',
+  'sept.',
+  'oct.',
+  'nov.',
+  'déc.',
+];
 
-String frMonthShort(int month) => _months[month - 1];
+const _daysEn = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const _monthsEn = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
+
+const _daysEs = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+const _monthsEs = [
+  'ene.',
+  'feb.',
+  'mar.',
+  'abr.',
+  'may.',
+  'jun.',
+  'jul.',
+  'ago.',
+  'sept.',
+  'oct.',
+  'nov.',
+  'dic.',
+];
+
+const _daysAr = [
+  'الإثنين',
+  'الثلاثاء',
+  'الأربعاء',
+  'الخميس',
+  'الجمعة',
+  'السبت',
+  'الأحد',
+];
+const _monthsAr = [
+  'يناير',
+  'فبراير',
+  'مارس',
+  'أبريل',
+  'مايو',
+  'يونيو',
+  'يوليو',
+  'أغسطس',
+  'سبتمبر',
+  'أكتوبر',
+  'نوفمبر',
+  'ديسمبر',
+];
+
+String frMonthShort(int month) => _monthsFr[month - 1];
 
 String frDay(DateTime d) {
   final n = DateTime.now();
@@ -27,5 +98,63 @@ String frDay(DateTime d) {
   final diff = today.difference(DateTime(d.year, d.month, d.day)).inDays;
   if (diff == 0) return "Aujourd'hui";
   if (diff == 1) return 'Hier';
-  return '${_days[d.weekday - 1]} ${d.day} ${_months[d.month - 1]}';
+  return '${_daysFr[d.weekday - 1]} ${d.day} ${_monthsFr[d.month - 1]}';
+}
+
+String localizedMonthShort(int month, AppLocale locale) {
+  final idx = (month - 1).clamp(0, 11);
+  switch (locale) {
+    case AppLocale.en:
+      return _monthsEn[idx];
+    case AppLocale.fr:
+      return _monthsFr[idx];
+    case AppLocale.ar:
+      return _monthsAr[idx];
+    case AppLocale.es:
+      return _monthsEs[idx];
+  }
+}
+
+String localizedDay(DateTime d, AppLocale locale) {
+  final n = DateTime.now();
+  final today = DateTime(n.year, n.month, n.day);
+  final diff = today.difference(DateTime(d.year, d.month, d.day)).inDays;
+
+  if (diff == 0) {
+    switch (locale) {
+      case AppLocale.en:
+        return 'Today';
+      case AppLocale.fr:
+        return "Aujourd'hui";
+      case AppLocale.ar:
+        return 'اليوم';
+      case AppLocale.es:
+        return 'Hoy';
+    }
+  }
+  if (diff == 1) {
+    switch (locale) {
+      case AppLocale.en:
+        return 'Yesterday';
+      case AppLocale.fr:
+        return 'Hier';
+      case AppLocale.ar:
+        return 'أمس';
+      case AppLocale.es:
+        return 'Ayer';
+    }
+  }
+
+  final weekdayIdx = (d.weekday - 1).clamp(0, 6);
+  final monthIdx = (d.month - 1).clamp(0, 11);
+  switch (locale) {
+    case AppLocale.en:
+      return '${_daysEn[weekdayIdx]} ${d.day} ${_monthsEn[monthIdx]}';
+    case AppLocale.fr:
+      return '${_daysFr[weekdayIdx]} ${d.day} ${_monthsFr[monthIdx]}';
+    case AppLocale.ar:
+      return '${_daysAr[weekdayIdx]} ${d.day} ${_monthsAr[monthIdx]}';
+    case AppLocale.es:
+      return '${_daysEs[weekdayIdx]} ${d.day} ${_monthsEs[monthIdx]}';
+  }
 }

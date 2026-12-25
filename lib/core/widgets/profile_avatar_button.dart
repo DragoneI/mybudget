@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../i18n.dart';
 import '../providers.dart';
 import '../theme.dart';
 
@@ -12,9 +13,11 @@ class ProfileAvatarButton extends ConsumerWidget {
   const ProfileAvatarButton({
     super.key,
     this.radius = 20,
+    this.onTap,
   });
 
   final double radius;
+  final VoidCallback? onTap;
 
   String _initials(String name) {
     final parts = name
@@ -83,8 +86,8 @@ class ProfileAvatarButton extends ConsumerWidget {
                     savedFile.path;
               } catch (_) {
                 messenger.showSnackBar(
-                  const SnackBar(
-                    content: Text('Impossible de charger cette photo.'),
+                  SnackBar(
+                    content: Text(tr(ref, 'avatar_load_error')),
                   ),
                 );
               }
@@ -103,8 +106,8 @@ class ProfileAvatarButton extends ConsumerWidget {
                 sheetRef.read(avatarPathProvider.notifier).state = null;
               } catch (_) {
                 messenger.showSnackBar(
-                  const SnackBar(
-                    content: Text('Impossible de supprimer la photo.'),
+                  SnackBar(
+                    content: Text(tr(ref, 'avatar_remove_error')),
                   ),
                 );
               }
@@ -134,9 +137,9 @@ class ProfileAvatarButton extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(height: 18),
-                  const Text(
-                    'Profil local',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                  Text(
+                    tr(ref, 'local_profile'),
+                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
                   ),
                   const SizedBox(height: 16),
                   CircleAvatar(
@@ -168,13 +171,13 @@ class ProfileAvatarButton extends ConsumerWidget {
                       OutlinedButton.icon(
                         onPressed: pickPhoto,
                         icon: const Icon(Icons.photo_library_outlined, size: 18),
-                        label: const Text('Photo'),
+                        label: Text(tr(ref, 'photo')),
                       ),
                       if (hasValidFile)
                         TextButton.icon(
                           onPressed: removePhoto,
                           icon: const Icon(Icons.delete_outline, size: 18),
-                          label: const Text('Supprimer'),
+                          label: Text(tr(ref, 'delete')),
                         ),
                     ],
                   ),
@@ -184,7 +187,7 @@ class ProfileAvatarButton extends ConsumerWidget {
                     textCapitalization: TextCapitalization.words,
                     onChanged: (_) => (ctx as Element).markNeedsBuild(),
                     decoration: InputDecoration(
-                      labelText: 'Prénom ou pseudo (optionnel)',
+                      labelText: tr(ref, 'first_name_hint'),
                       filled: true,
                       fillColor: context.fieldColor,
                       border: OutlineInputBorder(
@@ -204,9 +207,9 @@ class ProfileAvatarButton extends ConsumerWidget {
                         shape: const StadiumBorder(),
                       ),
                       onPressed: saveName,
-                      child: const Text(
-                        'Enregistrer',
-                        style: TextStyle(
+                      child: Text(
+                        tr(ref, 'save'),
+                        style: const TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w600,
                         ),
@@ -235,7 +238,7 @@ class ProfileAvatarButton extends ConsumerWidget {
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: () => _openEditor(context, ref),
+      onTap: onTap ?? () => _openEditor(context, ref),
       child: CircleAvatar(
         radius: radius,
         backgroundColor: Colors.white,
