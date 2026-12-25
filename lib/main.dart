@@ -39,6 +39,7 @@ Future<void> main() async {
         userNameProvider.overrideWith((ref) => prefs.userName),
         avatarPathProvider.overrideWith((ref) => prefs.avatarPath),
         prefsProvider.overrideWithValue(prefs),
+        budgetRepoProvider.overrideWithValue(repo),
         localeProvider.overrideWith((ref) => initialLocale),
         themeModeProvider.overrideWith((ref) => prefs.themeMode),
         currencyProvider.overrideWith((ref) => prefs.currency),
