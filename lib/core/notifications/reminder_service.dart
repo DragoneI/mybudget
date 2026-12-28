@@ -13,7 +13,9 @@ class ReminderService {
 
   static const int _idEvening = 1001;
   static const int _idMidday = 1002;
-  static const String _channelId = 'mybudget_reminders_v3';
+  static const int _idTest = 9999;
+
+  static const String _channelId = 'mybudget_reminders_v4';
   static const String _channelName = 'Rappels quotidiens';
 
   bool _initialized = false;
@@ -22,7 +24,6 @@ class ReminderService {
     if (_initialized) return;
 
     tz.initializeTimeZones();
-    // Sans cela, tz.local reste en UTC.
     final info = await FlutterTimezone.getLocalTimezone();
     tz.setLocalLocation(tz.getLocation(info.identifier));
 
@@ -35,10 +36,18 @@ class ReminderService {
     final androidPlugin = _plugin
         .resolvePlatformSpecificImplementation<
             AndroidFlutterLocalNotificationsPlugin>();
+
     await androidPlugin?.requestNotificationsPermission();
-    // Android ne modifie pas un canal existant : on supprime les anciens.
-    await androidPlugin?.deleteNotificationChannel('mybudget_reminders');
-    await androidPlugin?.deleteNotificationChannel('mybudget_reminders_v2');
+
+    const channel = AndroidNotificationChannel(
+      _channelId,
+      _channelName,
+      description: 'Rappels pour noter dépenses et revenus',
+      importance: Importance.max,
+      playSound: true,
+      enableVibration: true,
+    );
+    await androidPlugin?.createNotificationChannel(channel);
 
     _initialized = true;
   }
@@ -53,7 +62,7 @@ class ReminderService {
       time.hour,
       time.minute,
     );
-    if (scheduled.isBefore(now)) {
+    if (!scheduled.isAfter(now)) {
       scheduled = scheduled.add(const Duration(days: 1));
     }
     return scheduled;
@@ -64,13 +73,62 @@ class ReminderService {
       _channelId,
       _channelName,
       channelDescription: 'Rappels pour noter dépenses et revenus',
-      importance: Importance.high, // bannière à l'écran
-      priority: Priority.high,
+      importance: Importance.max,
+      priority: Priority.max,
       playSound: true,
       enableVibration: true,
       category: AndroidNotificationCategory.reminder,
+      icon: 'ic_stat_notification',
     );
     return const NotificationDetails(android: androidDetails);
+  }
+
+  Future<void> showTestNow() async {
+    await init();
+    await _plugin.show(
+      _idTest,
+      'Test mybudget',
+      'Si tu vois ce message, le canal et l’icône fonctionnent.',
+      _details(),
+    );
+  }
+
+  Future<void> scheduleTestIn(Duration delay) async {
+    await init();
+    final target = tz.TZDateTime.now(tz.local).add(delay);
+    final mode = await _resolveScheduleMode(askExactAlarm: false);
+
+    await _plugin.zonedSchedule(
+      _idTest,
+      'Rappel test mybudget',
+      'Déclenchement programmé vérifié.',
+      target,
+      _details(),
+      androidScheduleMode: mode,
+      uiLocalNotificationDateInterpretation:
+          UILocalNotificationDateInterpretation.absoluteTime,
+    );
+  }
+
+  Future<AndroidScheduleMode> _resolveScheduleMode({
+    required bool askExactAlarm,
+  }) async {
+    final android = _plugin.resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin>();
+    var exact = await android?.canScheduleExactNotifications() ?? false;
+    if (!exact && askExactAlarm) {
+      await android?.requestExactAlarmsPermission();
+      exact = await android?.canScheduleExactNotifications() ?? false;
+    }
+    return exact
+        ? AndroidScheduleMode.exactAllowWhileIdle
+        : AndroidScheduleMode.inexactAllowWhileIdle;
+  }
+
+  Future<List<int>> pendingIds() async {
+    await init();
+    final pending = await _plugin.pendingNotificationRequests();
+    return pending.map((e) => e.id).toList();
   }
 
   Future<void> syncReminders({
@@ -83,18 +141,8 @@ class ReminderService {
   }) async {
     await init();
 
-    // Alarmes exactes : sans l'autorisation, on reste en mode inexact.
-    final android = _plugin.resolvePlatformSpecificImplementation<
-        AndroidFlutterLocalNotificationsPlugin>();
-    var exact = await android?.canScheduleExactNotifications() ?? false;
-    if (!exact && askExactAlarm && (eveningEnabled || middayEnabled)) {
-      await android?.requestExactAlarmsPermission();
-      exact = await android?.canScheduleExactNotifications() ?? false;
-    }
-    final scheduleMode = exact
-        ? AndroidScheduleMode.exactAllowWhileIdle
-        : AndroidScheduleMode.inexactAllowWhileIdle;
-
+    final scheduleMode =
+        await _resolveScheduleMode(askExactAlarm: askExactAlarm);
     final namePart = userName.trim().isEmpty ? '' : ' ${userName.trim()}';
 
     if (eveningEnabled) {

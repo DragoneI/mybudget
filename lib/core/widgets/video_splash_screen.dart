@@ -3,8 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
-import '../theme.dart';
-
 class VideoSplashScreen extends StatefulWidget {
   const VideoSplashScreen({
     super.key,
@@ -12,12 +10,14 @@ class VideoSplashScreen extends StatefulWidget {
     this.assetPath = 'assets/icon/splash/mybudget_splash.mp4',
     this.maxDuration = const Duration(seconds: 4),
     this.fit = BoxFit.contain,
+    this.featherEdges = true,
   });
 
   final VoidCallback onFinished;
   final String assetPath;
   final Duration maxDuration;
   final BoxFit fit;
+  final bool featherEdges;
 
   @override
   State<VideoSplashScreen> createState() => _VideoSplashScreenState();
@@ -80,13 +80,33 @@ class _VideoSplashScreenState extends State<VideoSplashScreen> {
     super.dispose();
   }
 
+  Widget _wrapFeather(Widget child) {
+    if (!widget.featherEdges) return child;
+
+    return ShaderMask(
+      blendMode: BlendMode.dstIn,
+      shaderCallback: (rect) => const LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [
+          Colors.transparent,
+          Colors.black,
+          Colors.black,
+          Colors.transparent,
+        ],
+        stops: [0.0, 0.14, 0.86, 1.0],
+      ).createShader(rect),
+      child: child,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final controller = _controller;
     final size = controller?.value.size;
 
     return Scaffold(
-      backgroundColor: AppColors.navy,
+      backgroundColor: const Color(0xFF0F172A),
       body: Stack(
         fit: StackFit.expand,
         children: [
@@ -96,12 +116,14 @@ class _VideoSplashScreenState extends State<VideoSplashScreen> {
               size.width > 0 &&
               size.height > 0)
             Center(
-              child: FittedBox(
-                fit: widget.fit,
-                child: SizedBox(
-                  width: size.width,
-                  height: size.height,
-                  child: VideoPlayer(controller),
+              child: _wrapFeather(
+                FittedBox(
+                  fit: widget.fit,
+                  child: SizedBox(
+                    width: size.width,
+                    height: size.height,
+                    child: VideoPlayer(controller),
+                  ),
                 ),
               ),
             ),

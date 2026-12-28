@@ -2,6 +2,7 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/budget_widgets.dart';
 import '../../core/format.dart';
 import '../../core/i18n.dart';
 import '../../core/models.dart';
@@ -49,6 +50,7 @@ class _HomePageState extends ConsumerState<HomePage> {
     final categories = ref.watch(categoriesProvider);
     final cur = ref.watch(currencyProvider);
     final userName = ref.watch(userNameProvider).trim();
+    final appLocale = ref.watch(localeProvider);
 
     final ov = overviewCents(
       categories: categories,
@@ -75,14 +77,12 @@ class _HomePageState extends ConsumerState<HomePage> {
       monthByCat[t.categoryId] = (monthByCat[t.categoryId] ?? 0) + t.amountCents;
     }
 
-    final ratio = ov.ratio;
-    final msg = ratio == null
-        ? tr(ref, 'budget_set_hint')
-        : ratio < .8
-            ? tr(ref, 'budget_ok', params: {'pct': '${(ratio * 100).round()}'})
-            : ratio < 1
-                ? tr(ref, 'budget_warn')
-                : tr(ref, 'budget_over');
+    // Seules les catégories proches du plafond ou dépassées s'affichent ici.
+    double ratioOf(Category c) => (monthByCat[c.id] ?? 0) / c.monthlyLimitCents!;
+    final alerts = categories
+        .where((c) => c.type == TxType.expense && (c.monthlyLimitCents ?? 0) > 0 && ratioOf(c) >= .8)
+        .toList()
+      ..sort((a, b) => ratioOf(b).compareTo(ratioOf(a)));
 
     final greetingBase = _greetingForNow(ref);
     final greeting = userName.isEmpty ? greetingBase : '$greetingBase $userName';
@@ -101,14 +101,37 @@ class _HomePageState extends ConsumerState<HomePage> {
           leftValue: money(ov.balanceCents / 100.0, cur),
           rightLabel: tr(ref, 'month_expenses'),
           rightValue: money(-(ov.monthExpenseCents / 100.0), cur),
-          progress: ratio,
-          progressRight: ov.budgetCents == null ? null : money(ov.budgetCents! / 100.0, cur),
-          message: msg,
+          progress: null,
+          progressRight: null,
         ),
       ],
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 20, 20, 100),
         children: [
+          if (alerts.isNotEmpty) ...[
+            BudgetCard(
+              child: Column(
+                children: [
+                  for (var i = 0; i < alerts.length; i++) ...[
+                    if (i > 0) const Divider(height: 24),
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => CategoryDetailPage(catId: alerts[i].id)),
+                      ),
+                      child: BudgetGauge(
+                        cat: alerts[i],
+                        spentCents: monthByCat[alerts[i].id] ?? 0,
+                        cur: cur,
+                        lang: appLocale,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
           AppSegmented<Period>(
             items: {for (final p in Period.values) p: _periodLabel(ref, p)},
             value: period,
@@ -189,8 +212,8 @@ class _HomePageState extends ConsumerState<HomePage> {
               child: _CategoryRow(
                 cat: catByIdFrom(categories, e.key),
                 amountCents: e.value,
-                monthSpentCents: monthByCat[e.key] ?? 0,
                 cur: cur,
+                lang: appLocale,
               ),
             ),
         ],
@@ -256,29 +279,17 @@ class _CategoryRow extends StatelessWidget {
   const _CategoryRow({
     required this.cat,
     required this.amountCents,
-    required this.monthSpentCents,
     required this.cur,
+    required this.lang,
   });
 
   final Category cat;
   final int amountCents;
-  final int monthSpentCents;
   final String cur;
+  final AppLocale lang;
 
   @override
   Widget build(BuildContext context) {
-    final limit = cat.monthlyLimitCents;
-    final ratio = (cat.type == TxType.expense && limit != null && limit > 0)
-        ? monthSpentCents / limit
-        : null;
-    final alertColor = ratio == null
-        ? cat.color
-        : ratio >= 1
-            ? AppColors.danger
-            : ratio >= .8
-                ? AppColors.warn
-                : cat.color;
-
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
@@ -286,45 +297,9 @@ class _CategoryRow extends StatelessWidget {
           IconTile(icon: cat.icon, color: cat.color),
           const SizedBox(width: 12),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(cat.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-                    Text(money(amountCents / 100.0, cur), style: const TextStyle(fontWeight: FontWeight.w600)),
-                  ],
-                ),
-                if (ratio != null) ...[
-                  const SizedBox(height: 6),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: LinearProgressIndicator(
-                          value: ratio.clamp(0.0, 1.0).toDouble(),
-                          minHeight: 6,
-                          borderRadius: BorderRadius.circular(3),
-                          color: alertColor,
-                          backgroundColor: context.muted.withValues(alpha: .15),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      if (ratio >= .8) Icon(Icons.warning_amber_rounded, size: 14, color: alertColor),
-                      Text(
-                        '${(ratio * 100).round()}%',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: ratio >= .8 ? alertColor : context.muted,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ],
-            ),
+            child: Text(cat.localizedName(lang), style: const TextStyle(fontWeight: FontWeight.w600)),
           ),
+          Text(money(amountCents / 100.0, cur), style: const TextStyle(fontWeight: FontWeight.w600)),
         ],
       ),
     );

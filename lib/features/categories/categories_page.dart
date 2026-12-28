@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/budget_widgets.dart';
 import '../../core/format.dart';
 import '../../core/i18n.dart';
 import '../../core/models.dart';
@@ -28,6 +29,10 @@ class CategoriesPage extends ConsumerWidget {
         .where((c) => c.type == TxType.expense && c.id != 'transfer')
         .toList();
 
+    int spentOf(String id) => txs
+        .where((t) => t.type == TxType.expense && t.categoryId == id && Period.month.includes(t.date))
+        .fold<int>(0, (s, t) => s + t.amountCents);
+
     return HeaderScaffold(
       title: tr(ref, 'categories'),
       header: [
@@ -36,15 +41,15 @@ class CategoriesPage extends ConsumerWidget {
           leftValue: money(ov.balanceCents / 100.0, cur),
           rightLabel: tr(ref, 'month_expenses'),
           rightValue: money(-(ov.monthExpenseCents / 100.0), cur),
-          progress: ov.ratio,
-          progressRight: ov.budgetCents == null ? null : money(ov.budgetCents! / 100.0, cur),
+          progress: null,
+          progressRight: null,
         ),
       ],
       body: GridView.count(
         crossAxisCount: 3,
         mainAxisSpacing: 18,
         crossAxisSpacing: 16,
-        childAspectRatio: .85,
+        childAspectRatio: .72,
         padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
         children: [
           for (final c in expenseCats)
@@ -67,6 +72,36 @@ class CategoriesPage extends ConsumerWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontSize: 12),
+                  ),
+                  const SizedBox(height: 4),
+                  // Hauteur fixe : toutes les tuiles restent alignées.
+                  SizedBox(
+                    height: 24,
+                    child: (c.monthlyLimitCents ?? 0) <= 0
+                        ? null
+                        : Column(
+                            children: [
+                              LinearProgressIndicator(
+                                value: (spentOf(c.id) / c.monthlyLimitCents!).clamp(0.0, 1.0).toDouble(),
+                                minHeight: 5,
+                                borderRadius: BorderRadius.circular(3),
+                                color: c.color,
+                                backgroundColor: c.color.withValues(alpha: .18),
+                              ),
+                              const SizedBox(height: 3),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  if (spentOf(c.id) > c.monthlyLimitCents!)
+                                    Icon(Icons.warning_amber_rounded, size: 12, color: c.color),
+                                  Text(
+                                    ' ${(spentOf(c.id) * 100 / c.monthlyLimitCents!).round()}%',
+                                    style: const TextStyle(fontSize: 11, height: 1.1),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
                   ),
                 ],
               ),
@@ -107,6 +142,80 @@ class CategoryDetailPage extends ConsumerWidget {
   const CategoryDetailPage({super.key, required this.catId});
   final String catId;
 
+  Future<void> _editLimit(
+    BuildContext context,
+    WidgetRef ref,
+    Category cat,
+    String cur,
+  ) async {
+    final controller = TextEditingController(
+      text: cat.monthlyLimitCents == null ? '' : plainNum(cat.monthlyLimitCents! / 100.0),
+    );
+
+    final result = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr(ref, 'monthly_limit')),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: InputDecoration(
+            hintText: '0.00',
+            suffixText: cur,
+          ),
+        ),
+        actions: [
+          if (cat.monthlyLimitCents != null)
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop('__CLEAR__'),
+              child: Text(tr(ref, 'delete')),
+            ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text(tr(ref, 'cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(controller.text.trim()),
+            child: Text(tr(ref, 'save')),
+          ),
+        ],
+      ),
+    );
+
+    controller.dispose();
+    if (result == null || !context.mounted) return;
+
+    int? newLimitCents;
+    if (result != '__CLEAR__') {
+      final parsed = double.tryParse(result.replaceAll(',', '.'));
+      if (parsed == null || parsed <= 0) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(trFor(ref.read(localeProvider), 'invalid_limit'))),
+        );
+        return;
+      }
+      newLimitCents = eurosToCents(double.parse(parsed.toStringAsFixed(2)));
+    }
+
+    final updated = Category(
+      id: cat.id,
+      name: cat.name,
+      icon: cat.icon,
+      color: cat.color,
+      type: cat.type,
+      monthlyLimitCents: newLimitCents,
+      isCustom: cat.isCustom,
+    );
+
+    await ref.read(budgetRepoProvider).upsertCategory(updated);
+    final notifier = ref.read(categoriesProvider.notifier);
+    notifier.state = [
+      for (final c in notifier.state)
+        if (c.id == cat.id) updated else c,
+    ];
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final cur = ref.watch(currencyProvider);
@@ -119,7 +228,7 @@ class CategoryDetailPage extends ConsumerWidget {
         .where((t) => t.type == TxType.expense && Period.month.includes(t.date))
         .fold<int>(0, (s, t) => s + t.amountCents);
     final limitCents = cat.monthlyLimitCents;
-    final ratio = (limitCents == null || limitCents <= 0) ? null : spentCents / limitCents;
+    final isExpense = cat.type == TxType.expense;
 
     return HeaderScaffold(
       title: cat.localizedName(appLocale),
@@ -128,29 +237,51 @@ class CategoryDetailPage extends ConsumerWidget {
         icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
         onPressed: () => Navigator.of(context).pop(),
       ),
+      trailing: !isExpense ? null : IconButton(
+        tooltip: tr(ref, 'monthly_limit'),
+        icon: const Icon(Icons.edit_rounded, color: Colors.white),
+        onPressed: () => _editLimit(context, ref, cat, cur),
+      ),
       header: [
         SummaryHeader(
           leftLabel: tr(ref, 'this_month'),
           leftValue: money(spentCents / 100.0, cur),
           rightLabel: tr(ref, 'monthly_limit'),
           rightValue: limitCents == null ? tr(ref, 'none') : money(limitCents / 100.0, cur),
-          progress: ratio,
-          progressRight: limitCents == null ? null : money(limitCents / 100.0, cur),
-          message: ratio == null
-              ? null
-              : ratio < .8
-                  ? tr(ref, 'category_ok')
-                  : ratio < 1
-                      ? tr(ref, 'category_warn')
-                      : tr(ref, 'category_over'),
+          progress: null,
+          progressRight: null,
         ),
       ],
-      body: list.isEmpty
-          ? Center(child: Text(tr(ref, 'no_transactions'), style: TextStyle(color: context.muted)))
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-              children: [for (final t in list) TxTile(tx: t, cur: cur)],
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+        children: [
+          if (isExpense) ...[
+            BudgetCard(
+              child: Column(
+                children: [
+                  if (limitCents != null && limitCents > 0) ...[
+                    BudgetGauge(cat: cat, spentCents: spentCents, cur: cur, lang: appLocale),
+                    const SizedBox(height: 8),
+                  ],
+                  TextButton.icon(
+                    style: TextButton.styleFrom(foregroundColor: context.ink),
+                    onPressed: () => _editLimit(context, ref, cat, cur),
+                    icon: Icon(Icons.tune_rounded, color: cat.color),
+                    label: Text(tr(ref, limitCents == null ? 'set_limit' : 'edit_limit')),
+                  ),
+                ],
+              ),
             ),
+            const SizedBox(height: 12),
+          ],
+          if (list.isEmpty)
+            Padding(
+              padding: const EdgeInsets.all(24),
+              child: Center(child: Text(tr(ref, 'no_transactions'), style: TextStyle(color: context.muted))),
+            ),
+          for (final t in list) TxTile(tx: t, cur: cur),
+        ],
+      ),
     );
   }
 }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/format.dart';
+import '../../core/i18n.dart';
 import '../../core/models.dart';
 import '../../core/state.dart';
 import '../../core/theme.dart';
@@ -18,49 +19,6 @@ Future<void> showAddTransactionSheet(BuildContext context, {Tx? initial}) {
   );
 }
 
-/// Évalue une expression simple (+ - × ÷) avec priorité des opérateurs.
-double? evalExpr(String raw) {
-  var s = raw.trim();
-  while (s.isNotEmpty && '+-×÷'.contains(s[s.length - 1])) {
-    s = s.substring(0, s.length - 1);
-  }
-  if (s.isEmpty) return null;
-  final nums = <double>[];
-  final ops = <String>[];
-  var cur = '';
-  for (var i = 0; i < s.length; i++) {
-    final ch = s[i];
-    if ('+-×÷'.contains(ch) && !(ch == '-' && cur.isEmpty)) {
-      final n = double.tryParse(cur);
-      if (n == null) return null;
-      nums.add(n);
-      ops.add(ch);
-      cur = '';
-    } else {
-      cur += ch;
-    }
-  }
-  final last = double.tryParse(cur);
-  if (last == null) return null;
-  nums.add(last);
-
-  for (var i = 0; i < ops.length;) {
-    if (ops[i] == '×' || ops[i] == '÷') {
-      if (ops[i] == '÷' && nums[i + 1] == 0) return null;
-      nums[i] = ops[i] == '×' ? nums[i] * nums[i + 1] : nums[i] / nums[i + 1];
-      nums.removeAt(i + 1);
-      ops.removeAt(i);
-    } else {
-      i++;
-    }
-  }
-  var r = nums.first;
-  for (var i = 0; i < ops.length; i++) {
-    r = ops[i] == '+' ? r + nums[i + 1] : r - nums[i + 1];
-  }
-  return r;
-}
-
 class AddTransactionSheet extends ConsumerStatefulWidget {
   const AddTransactionSheet({super.key, this.initial});
   final Tx? initial;
@@ -70,9 +28,6 @@ class AddTransactionSheet extends ConsumerStatefulWidget {
 }
 
 class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
-  static const _ops = '+-×÷';
-  static final _opRegex = RegExp(r'[+\-×÷]');
-
   late TxType type;
   late String expr;
   late String catId;
@@ -99,7 +54,13 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
     super.dispose();
   }
 
-  bool get _hasOp => _opRegex.hasMatch(expr);
+  String _dayLabel(AppLocale lang) {
+    final now = DateTime.now();
+    if (DateUtils.isSameDay(date, now)) return trFor(lang, 'today');
+    if (DateUtils.isSameDay(date, DateTime(now.year, now.month, now.day - 1))) return trFor(lang, 'yesterday');
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${two(date.day)}/${two(date.month)}/${date.year}';
+  }
 
   void _press(String k) {
     setState(() {
@@ -108,29 +69,14 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
         if (expr.isNotEmpty) expr = expr.substring(0, expr.length - 1);
         return;
       }
-      if (_ops.contains(k)) {
-        if (expr.isEmpty) return;
-        expr = _ops.contains(expr[expr.length - 1]) ? expr.substring(0, expr.length - 1) + k : expr + k;
-        return;
-      }
-      final lastNum = expr.split(_opRegex).last;
       if (k == '.') {
-        if (lastNum.contains('.')) return;
-        if (lastNum.isEmpty) expr += '0';
-      } else if (lastNum.contains('.') && lastNum.split('.')[1].length >= 2) {
+        if (expr.contains('.')) return;
+        if (expr.isEmpty) expr = '0';
+      } else if (expr.contains('.') && expr.split('.')[1].length >= 2) {
         return;
       }
       expr += k;
     });
-  }
-
-  void _equals() {
-    final r = evalExpr(expr);
-    if (r == null) {
-      setState(() => error = 'Calcul invalide');
-      return;
-    }
-    setState(() => expr = plainNum(r));
   }
 
   Future<void> _pickDate() async {
@@ -144,9 +90,10 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
   }
 
   void _submit() {
-    final v = evalExpr(expr);
+    final text = expr.endsWith('.') ? expr.substring(0, expr.length - 1) : expr;
+    final v = double.tryParse(text);
     if (v == null || v <= 0) {
-      setState(() => error = 'Entrez un montant valide');
+      setState(() => error = 'invalid_amount');
       return;
     }
     final amountCents = eurosToCents(double.parse(v.toStringAsFixed(2)));
@@ -163,6 +110,7 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
     final messenger = ScaffoldMessenger.of(context);
     widget.initial == null ? notifier.add(tx) : notifier.update(tx);
 
+    final lang = ref.read(localeProvider);
     final cat = catByIdFrom(ref.read(categoriesProvider), catId);
     final limitCents = cat.monthlyLimitCents;
     if (type == TxType.expense && limitCents != null && limitCents > 0) {
@@ -173,11 +121,11 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
       final ratio = spentCents / limitCents;
       if (ratio >= 1) {
         messenger.showSnackBar(
-          SnackBar(content: Text('⚠️ Plafond « ${cat.name} » dépassé (${(ratio * 100).round()}%)')),
+          SnackBar(content: Text('⚠️ ${trFor(lang, 'limit_over', params: {'name': categoryLabel(lang, cat.name), 'pct': '${(ratio * 100).round()}'})}')),
         );
       } else if (ratio >= .8) {
         messenger.showSnackBar(
-          SnackBar(content: Text('Plafond « ${cat.name} » atteint à ${(ratio * 100).round()}%')),
+          SnackBar(content: Text(trFor(lang, 'limit_reached', params: {'name': categoryLabel(lang, cat.name), 'pct': '${(ratio * 100).round()}'}))),
         );
       }
     }
@@ -186,12 +134,17 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final lang = ref.watch(localeProvider);
     final cur = ref.watch(currencyProvider);
     final cats = ref.watch(categoriesProvider).where((c) => c.type == type).toList();
-    final preview = _hasOp ? evalExpr(expr) : null;
 
     return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(20, 14, 20, 16 + MediaQuery.of(context).viewInsets.bottom),
+      padding: EdgeInsets.fromLTRB(
+        20,
+        14,
+        20,
+        16 + MediaQuery.viewInsetsOf(context).bottom + MediaQuery.paddingOf(context).bottom,
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -204,7 +157,7 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
           ),
           const SizedBox(height: 12),
           AppSegmented<TxType>(
-            items: const {TxType.expense: 'Dépense', TxType.income: 'Revenu'},
+            items: {TxType.expense: trFor(lang, 'expense'), TxType.income: trFor(lang, 'income')},
             value: type,
             onChanged: (t) => setState(() {
               type = t;
@@ -235,10 +188,8 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
             child: Align(
               alignment: Alignment.centerRight,
               child: error != null
-                  ? Text(error!, style: const TextStyle(color: AppColors.danger, fontSize: 12))
-                  : preview != null
-                      ? Text('= ${plainNum(preview)}', style: TextStyle(color: context.muted, fontSize: 13))
-                      : null,
+                  ? Text(trFor(lang, error!), style: const TextStyle(color: AppColors.danger, fontSize: 12))
+                  : null,
             ),
           ),
           const SizedBox(height: 8),
@@ -264,7 +215,7 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
                           child: Icon(c.icon, color: catId == c.id ? Colors.white : c.color),
                         ),
                         const SizedBox(height: 4),
-                        Text(c.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11)),
+                        Text(categoryLabel(lang, c.name), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11)),
                       ],
                     ),
                   ),
@@ -277,7 +228,7 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
             children: [
               ActionChip(
                 avatar: const Icon(Icons.calendar_today_rounded, size: 16),
-                label: Text(frDay(date)),
+                label: Text(_dayLabel(lang)),
                 onPressed: _pickDate,
               ),
             ],
@@ -286,7 +237,7 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
           TextField(
             controller: note,
             decoration: InputDecoration(
-              hintText: 'Note rapide…',
+              hintText: trFor(lang, 'note_hint'),
               isDense: true,
               filled: true,
               fillColor: context.fieldColor,
@@ -294,14 +245,17 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
             ),
           ),
           const SizedBox(height: 10),
-          GridView.count(
-            crossAxisCount: 4,
+          Directionality(
+            textDirection: TextDirection.ltr, // le pavé reste 7-8-9 en arabe
+            child: GridView.count(
+            crossAxisCount: 3,
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             mainAxisSpacing: 8,
             crossAxisSpacing: 8,
-            childAspectRatio: 1.9,
-            children: [for (final k in const ['7', '8', '9', '÷', '4', '5', '6', '×', '1', '2', '3', '-', '.', '0', '⌫', '+']) _key(k)],
+            childAspectRatio: 2.5,
+            children: [for (final k in const ['7', '8', '9', '4', '5', '6', '1', '2', '3', '.', '0', '⌫']) _key(k)],
+          ),
           ),
           const SizedBox(height: 10),
           SizedBox(
@@ -313,9 +267,9 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
                 foregroundColor: Colors.white,
                 shape: const StadiumBorder(),
               ),
-              onPressed: _hasOp ? _equals : _submit,
+              onPressed: _submit,
               child: Text(
-                _hasOp ? '=' : (widget.initial == null ? 'Ajouter' : 'Enregistrer'),
+                trFor(lang, widget.initial == null ? 'add' : 'save'),
                 style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
               ),
             ),
@@ -326,9 +280,8 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
   }
 
   Widget _key(String k) {
-    final isOp = _ops.contains(k);
     return Material(
-      color: isOp ? AppColors.blue.withValues(alpha: .15) : context.fieldColor,
+      color: context.fieldColor,
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
@@ -336,10 +289,7 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
         child: Center(
           child: k == '⌫'
               ? Icon(Icons.backspace_outlined, color: context.ink)
-              : Text(
-                  k,
-                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: isOp ? context.accent : context.ink),
-                ),
+              : Text(k, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: context.ink)),
         ),
       ),
     );

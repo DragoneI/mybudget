@@ -67,6 +67,9 @@ const Map<AppLocale, Map<String, String>> _strings = {
     'budget_ok': '{pct}% of monthly budget used, all good.',
     'budget_warn': 'Warning: approaching monthly budget.',
     'budget_over': 'Monthly budget exceeded!',
+    'budget_cat_over': '{name}: over limit by {amount}',
+    'budget_cat_near': '{name}: {amount} left before limit',
+    'budget_cat_left': '{name}: {amount} left this month',
     'onboarding_tagline': 'Your finances, simple and private',
     'quick_setup': 'Quick setup',
     'main_currency': 'Main currency',
@@ -107,6 +110,20 @@ const Map<AppLocale, Map<String, String>> _strings = {
     'no_tx_found': 'No transactions found',
     'tx_deleted': 'Transaction deleted',
     'undo': 'Undo',
+    'today': 'Today',
+    'yesterday': 'Yesterday',
+    'invalid_amount': 'Enter a valid amount',
+    'limit_over': 'Limit for "{name}" exceeded ({pct}%)',
+    'limit_reached': 'Limit for "{name}" at {pct}%',
+    'cat_food': 'Food',
+    'cat_transport': 'Transport',
+    'cat_health': 'Health',
+    'cat_groceries': 'Groceries',
+    'cat_rent': 'Rent',
+    'cat_coffee': 'Coffee',
+    'cat_leisure': 'Leisure',
+    'cat_salary': 'Salary',
+    'cat_freelance': 'Freelance',
   },
   AppLocale.fr: {
     'app_title': 'myBudget',
@@ -149,6 +166,9 @@ const Map<AppLocale, Map<String, String>> _strings = {
     'budget_ok': '{pct}% du budget mensuel utilisé, tout va bien.',
     'budget_warn': 'Attention : vous approchez du budget mensuel.',
     'budget_over': 'Budget mensuel dépassé !',
+    'budget_cat_over': '{name} : dépassement de {amount}',
+    'budget_cat_near': '{name} : plus que {amount} avant le plafond',
+    'budget_cat_left': '{name} : {amount} restants ce mois-ci',
     'onboarding_tagline': 'Vos finances, simples et privées',
     'quick_setup': 'Configuration rapide',
     'main_currency': 'Devise principale',
@@ -189,6 +209,20 @@ const Map<AppLocale, Map<String, String>> _strings = {
     'no_tx_found': 'Aucune opération trouvée',
     'tx_deleted': 'Opération supprimée',
     'undo': 'Annuler',
+    'today': 'Aujourd\'hui',
+    'yesterday': 'Hier',
+    'invalid_amount': 'Entrez un montant valide',
+    'limit_over': 'Plafond « {name} » dépassé ({pct}%)',
+    'limit_reached': 'Plafond « {name} » atteint à {pct}%',
+    'cat_food': 'Alimentation',
+    'cat_transport': 'Transport',
+    'cat_health': 'Santé',
+    'cat_groceries': 'Courses',
+    'cat_rent': 'Loyer',
+    'cat_coffee': 'Café',
+    'cat_leisure': 'Loisirs',
+    'cat_salary': 'Salaire',
+    'cat_freelance': 'Freelance',
   },
   AppLocale.ar: {
     'app_title': 'myBudget',
@@ -231,6 +265,9 @@ const Map<AppLocale, Map<String, String>> _strings = {
     'budget_ok': 'تم استخدام {pct}% من الميزانية الشهرية، كل شيء جيد.',
     'budget_warn': 'تنبيه: اقتربت من الميزانية الشهرية.',
     'budget_over': 'تم تجاوز الميزانية الشهرية!',
+    'budget_cat_over': '{name}: تجاوز السقف بمقدار {amount}',
+    'budget_cat_near': '{name}: تبقى {amount} قبل بلوغ السقف',
+    'budget_cat_left': '{name}: متبقي {amount} هذا الشهر',
     'onboarding_tagline': 'أموالك، ببساطة وخصوصية',
     'quick_setup': 'إعداد سريع',
     'main_currency': 'العملة الرئيسية',
@@ -271,6 +308,20 @@ const Map<AppLocale, Map<String, String>> _strings = {
     'no_tx_found': 'لم يتم العثور على عمليات',
     'tx_deleted': 'تم حذف العملية',
     'undo': 'تراجع',
+    'today': 'اليوم',
+    'yesterday': 'أمس',
+    'invalid_amount': 'أدخل مبلغاً صحيحاً',
+    'limit_over': 'تم تجاوز سقف «{name}» ({pct}%)',
+    'limit_reached': 'بلغ سقف «{name}» نسبة {pct}%',
+    'cat_food': 'الطعام',
+    'cat_transport': 'النقل',
+    'cat_health': 'الصحة',
+    'cat_groceries': 'المشتريات',
+    'cat_rent': 'الإيجار',
+    'cat_coffee': 'القهوة',
+    'cat_leisure': 'الترفيه',
+    'cat_salary': 'الراتب',
+    'cat_freelance': 'العمل الحر',
   },
   AppLocale.es: {
     'app_title': 'myBudget',
@@ -313,6 +364,9 @@ const Map<AppLocale, Map<String, String>> _strings = {
     'budget_ok': '{pct}% del presupuesto mensual usado, todo bien.',
     'budget_warn': 'Atención: te acercas al presupuesto mensual.',
     'budget_over': '¡Presupuesto mensual superado!',
+    'budget_cat_over': '{name}: límite superado en {amount}',
+    'budget_cat_near': '{name}: quedan {amount} para el límite',
+    'budget_cat_left': '{name}: quedan {amount} este mes',
     'onboarding_tagline': 'Tus finanzas, simples y privadas',
     'quick_setup': 'Configuración rápida',
     'main_currency': 'Moneda principal',
@@ -353,11 +407,24 @@ const Map<AppLocale, Map<String, String>> _strings = {
     'no_tx_found': 'No se encontraron movimientos',
     'tx_deleted': 'Movimiento eliminado',
     'undo': 'Deshacer',
+    'today': 'Hoy',
+    'yesterday': 'Ayer',
+    'invalid_amount': 'Introduce un importe válido',
+    'limit_over': 'Límite de «{name}» superado ({pct}%)',
+    'limit_reached': 'Límite de «{name}» al {pct}%',
+    'cat_food': 'Alimentación',
+    'cat_transport': 'Transporte',
+    'cat_health': 'Salud',
+    'cat_groceries': 'Compras',
+    'cat_rent': 'Alquiler',
+    'cat_coffee': 'Café',
+    'cat_leisure': 'Ocio',
+    'cat_salary': 'Salario',
+    'cat_freelance': 'Freelance',
   },
 };
 
-String tr(WidgetRef ref, String key, {Map<String, String>? params}) {
-  final appLocale = ref.watch(localeProvider);
+String trFor(AppLocale appLocale, String key, {Map<String, String>? params}) {
   var text = _strings[appLocale]?[key] ?? _strings[AppLocale.en]![key] ?? key;
   if (params != null) {
     for (final entry in params.entries) {
@@ -365,4 +432,26 @@ String tr(WidgetRef ref, String key, {Map<String, String>? params}) {
     }
   }
   return text;
+}
+
+String tr(WidgetRef ref, String key, {Map<String, String>? params}) =>
+    trFor(ref.watch(localeProvider), key, params: params);
+
+/// Catégories par défaut (enregistrées en français) → clé de traduction.
+const Map<String, String> _defaultCategories = {
+  'Alimentation': 'cat_food',
+  'Transport': 'cat_transport',
+  'Santé': 'cat_health',
+  'Courses': 'cat_groceries',
+  'Loyer': 'cat_rent',
+  'Café': 'cat_coffee',
+  'Loisirs': 'cat_leisure',
+  'Salaire': 'cat_salary',
+  'Freelance': 'cat_freelance',
+};
+
+/// Les catégories créées par l'utilisateur gardent leur nom.
+String categoryLabel(AppLocale appLocale, String name) {
+  final key = _defaultCategories[name];
+  return key == null ? name : trFor(appLocale, key);
 }
