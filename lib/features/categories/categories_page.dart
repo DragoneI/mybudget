@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/budget_widgets.dart';
 import '../../core/format.dart';
 import '../../core/i18n.dart';
+import '../../core/icon_catalog.dart';
 import '../../core/models.dart';
 import '../../core/providers.dart';
 import '../../core/state.dart';
@@ -74,7 +75,6 @@ class CategoriesPage extends ConsumerWidget {
                     style: const TextStyle(fontSize: 12),
                   ),
                   const SizedBox(height: 4),
-                  // Hauteur fixe : toutes les tuiles restent alignées.
                   SizedBox(
                     height: 24,
                     child: (c.monthlyLimitCents ?? 0) <= 0
@@ -129,6 +129,8 @@ class CategoriesPage extends ConsumerWidget {
                 ),
                 const SizedBox(height: 6),
                 Text(tr(ref, 'add'), style: const TextStyle(fontSize: 12)),
+                const SizedBox(height: 4),
+                const SizedBox(height: 24),
               ],
             ),
           ),
@@ -216,6 +218,53 @@ class CategoryDetailPage extends ConsumerWidget {
     ];
   }
 
+  Future<void> _deleteCategory(
+    BuildContext context,
+    WidgetRef ref,
+    Category cat,
+  ) async {
+    if (!cat.isCustom) return;
+
+    final appLocale = ref.read(localeProvider);
+    final label = cat.localizedName(appLocale);
+    final translatedConfirm = trFor(appLocale, 'delete_category_confirm', params: {'name': label});
+    final confirmText = translatedConfirm == 'delete_category_confirm'
+        ? 'Supprimer la catégorie « $label » ?'
+        : translatedConfirm;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr(ref, 'delete')),
+        content: Text(confirmText),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(tr(ref, 'cancel')),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(tr(ref, 'delete')),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !context.mounted) return;
+
+    await ref.read(budgetRepoProvider).deleteCategory(cat.id);
+    if (!context.mounted) return;
+
+    final notifier = ref.read(categoriesProvider.notifier);
+    notifier.state = [
+      for (final c in notifier.state)
+        if (c.id != cat.id) c,
+    ];
+
+    Navigator.of(context).pop();
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final cur = ref.watch(currencyProvider);
@@ -237,10 +286,22 @@ class CategoryDetailPage extends ConsumerWidget {
         icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
         onPressed: () => Navigator.of(context).pop(),
       ),
-      trailing: !isExpense ? null : IconButton(
-        tooltip: tr(ref, 'monthly_limit'),
-        icon: const Icon(Icons.edit_rounded, color: Colors.white),
-        onPressed: () => _editLimit(context, ref, cat, cur),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (isExpense)
+            IconButton(
+              tooltip: tr(ref, 'monthly_limit'),
+              icon: const Icon(Icons.edit_rounded, color: Colors.white),
+              onPressed: () => _editLimit(context, ref, cat, cur),
+            ),
+          if (cat.isCustom)
+            IconButton(
+              tooltip: tr(ref, 'delete'),
+              icon: const Icon(Icons.delete_outline_rounded, color: Colors.white),
+              onPressed: () => _deleteCategory(context, ref, cat),
+            ),
+        ],
       ),
       header: [
         SummaryHeader(
@@ -269,6 +330,13 @@ class CategoryDetailPage extends ConsumerWidget {
                     icon: Icon(Icons.tune_rounded, color: cat.color),
                     label: Text(tr(ref, limitCents == null ? 'set_limit' : 'edit_limit')),
                   ),
+                  if (cat.isCustom)
+                    TextButton.icon(
+                      style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+                      onPressed: () => _deleteCategory(context, ref, cat),
+                      icon: const Icon(Icons.delete_outline_rounded),
+                      label: Text(tr(ref, 'delete')),
+                    ),
                 ],
               ),
             ),
@@ -279,7 +347,12 @@ class CategoryDetailPage extends ConsumerWidget {
               padding: const EdgeInsets.all(24),
               child: Center(child: Text(tr(ref, 'no_transactions'), style: TextStyle(color: context.muted))),
             ),
-          for (final t in list) TxTile(tx: t, cur: cur),
+          for (final t in list)
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => openTxActionsSheet(context, ref, t, cur),
+              child: TxTile(tx: t, cur: cur),
+            ),
         ],
       ),
     );
@@ -299,15 +372,22 @@ class _NewCategorySheetState extends ConsumerState<_NewCategorySheet> {
     Color(0xFF22C55E), Color(0xFFF59E0B), Color(0xFFEF4444), Color(0xFFEC4899),
     Color(0xFFF97316), Color(0xFF92633A),
   ];
-  static const _icons = [
-    Icons.restaurant_rounded, Icons.directions_car_rounded, Icons.home_rounded, Icons.pets_rounded,
-    Icons.school_rounded, Icons.sports_esports_rounded, Icons.flight_rounded, Icons.checkroom_rounded,
+
+  final List<IconData> _quickIcons = [
+    Icons.restaurant_rounded,
+    Icons.directions_car_rounded,
+    Icons.home_rounded,
+    Icons.pets_rounded,
+    Icons.school_rounded,
+    Icons.sports_esports_rounded,
+    Icons.flight_rounded,
+    Icons.checkroom_rounded,
   ];
 
   final name = TextEditingController();
   final limit = TextEditingController();
   int colorIdx = 0;
-  int iconIdx = 0;
+  late IconData selectedIcon = _quickIcons.first;
 
   @override
   void dispose() {
@@ -323,6 +403,38 @@ class _NewCategorySheetState extends ConsumerState<_NewCategorySheet> {
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
       );
 
+  bool _sameIcon(IconData a, IconData b) =>
+      a.codePoint == b.codePoint && a.fontFamily == b.fontFamily;
+
+  Future<void> _openCatalog(Color accentColor) async {
+    final picked = await showModalBottomSheet<IconData>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: context.sheetColor,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
+      ),
+      builder: (_) => FractionallySizedBox(
+        heightFactor: 0.92,
+        child: IconCatalogSheet(
+          selected: selectedIcon,
+          accentColor: accentColor,
+          titleBuilder: (key) => tr(ref, key),
+        ),
+      ),
+    );
+
+    if (picked == null || !mounted) return;
+    setState(() {
+      selectedIcon = picked;
+      final alreadyInQuick = _quickIcons.any((ic) => _sameIcon(ic, picked));
+      if (!alreadyInQuick) {
+        _quickIcons.insert(0, picked);
+      }
+    });
+  }
+
   Future<void> _create() async {
     final trimmed = name.text.trim();
     if (trimmed.isEmpty) return;
@@ -333,7 +445,7 @@ class _NewCategorySheetState extends ConsumerState<_NewCategorySheet> {
     final newCat = Category(
       id: 'custom_${DateTime.now().microsecondsSinceEpoch}',
       name: trimmed,
-      icon: _icons[iconIdx],
+      icon: selectedIcon,
       color: _palette[colorIdx],
       type: TxType.expense,
       monthlyLimitCents: limitCents,
@@ -395,19 +507,38 @@ class _NewCategorySheetState extends ConsumerState<_NewCategorySheet> {
             spacing: 10,
             runSpacing: 10,
             children: [
-              for (var i = 0; i < _icons.length; i++)
-                GestureDetector(
-                  onTap: () => setState(() => iconIdx = i),
-                  child: Container(
-                    width: 46,
-                    height: 46,
-                    decoration: BoxDecoration(
-                      color: iconIdx == i ? color : color.withValues(alpha: .15),
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Icon(_icons[i], color: iconIdx == i ? Colors.white : color),
-                  ),
+              for (final ic in _quickIcons) ...[
+                Builder(
+                  builder: (_) {
+                    final isSelected = _sameIcon(ic, selectedIcon);
+                    return GestureDetector(
+                      onTap: () => setState(() => selectedIcon = ic),
+                      child: Container(
+                        width: 46,
+                        height: 46,
+                        decoration: BoxDecoration(
+                          color: isSelected ? color : color.withValues(alpha: .15),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Icon(ic, color: isSelected ? Colors.white : color),
+                      ),
+                    );
+                  },
                 ),
+              ],
+              GestureDetector(
+                onTap: () => _openCatalog(color),
+                child: Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(
+                    color: context.fieldColor,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: color.withValues(alpha: .35)),
+                  ),
+                  child: Icon(Icons.more_horiz_rounded, color: color),
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 24),

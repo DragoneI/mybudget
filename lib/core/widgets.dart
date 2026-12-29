@@ -283,9 +283,15 @@ class IconTile extends StatelessWidget {
 }
 
 class TxTile extends ConsumerWidget {
-  const TxTile({super.key, required this.tx, required this.cur});
+  const TxTile({
+    super.key,
+    required this.tx,
+    required this.cur,
+    this.onTap,
+  });
   final Tx tx;
   final String cur;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -295,7 +301,7 @@ class TxTile extends ConsumerWidget {
     final catLabel = c.localizedName(appLocale);
     final isExp = tx.type == TxType.expense;
 
-    return Padding(
+    final row = Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
         children: [
@@ -324,6 +330,14 @@ class TxTile extends ConsumerWidget {
           ),
         ],
       ),
+    );
+
+    if (onTap == null) return row;
+
+    return InkWell(
+      borderRadius: BorderRadius.circular(14),
+      onTap: onTap,
+      child: row,
     );
   }
 }

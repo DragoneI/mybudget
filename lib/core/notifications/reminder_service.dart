@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
+import 'package:mybudget/core/format.dart';
+import 'package:mybudget/core/i18n.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 
@@ -138,6 +140,7 @@ class ReminderService {
     required TimeOfDay middayTime,
     required String userName,
     bool askExactAlarm = false,
+    AppLocale lang = AppLocale.fr,
   }) async {
     await init();
 
@@ -148,8 +151,8 @@ class ReminderService {
     if (eveningEnabled) {
       await _plugin.zonedSchedule(
         _idEvening,
-        'Bonsoir$namePart',
-        'Pense à noter tes dépenses et bénéfices du jour.',
+        trFor(lang, 'notif_evening_title', params: {'name': namePart}),
+        trFor(lang, 'notif_evening_body'),
         _nextInstanceOf(eveningTime),
         _details(),
         androidScheduleMode: scheduleMode,
@@ -164,8 +167,8 @@ class ReminderService {
     if (middayEnabled) {
       await _plugin.zonedSchedule(
         _idMidday,
-        'Point budget$namePart',
-        'Un achat ou un encaissement à enregistrer cet après-midi ?',
+        trFor(lang, 'notif_midday_title', params: {'name': namePart}),
+        trFor(lang, 'notif_midday_body'),
         _nextInstanceOf(middayTime),
         _details(),
         androidScheduleMode: scheduleMode,
@@ -176,5 +179,45 @@ class ReminderService {
     } else {
       await _plugin.cancel(_idMidday);
     }
+  }
+
+  /// Alerte immédiate quand une dépense fait franchir 50 %, 80 % ou le plafond.
+  /// Seul le palier le plus haut franchi est notifié, une fois.
+  Future<void> notifyBudgetThreshold({
+    required String categoryId,
+    required String categoryName,
+    required int beforeCents,
+    required int afterCents,
+    required int limitCents,
+    required String currency,
+    required AppLocale lang,
+  }) async {
+    if (limitCents <= 0) return;
+
+    final String level;
+    if (beforeCents <= limitCents && afterCents > limitCents) {
+      level = 'over';
+    } else if (beforeCents * 100 < limitCents * 80 && afterCents * 100 >= limitCents * 80 && afterCents <= limitCents) {
+      level = '80';
+    } else if (beforeCents * 100 < limitCents * 50 && afterCents * 100 >= limitCents * 50 && afterCents * 100 < limitCents * 80) {
+      level = '50';
+    } else {
+      return;
+    }
+
+    final params = {
+      'name': categoryName,
+      'pct': '${(afterCents * 100 / limitCents).round()}',
+      'amount': money((afterCents - limitCents).abs() / 100.0, currency),
+    };
+
+    await init();
+    await _plugin.show(
+      // Un identifiant par catégorie : la nouvelle alerte remplace l'ancienne.
+      2000 + categoryId.hashCode.abs() % 100000,
+      trFor(lang, 'notif_${level}_title', params: params),
+      trFor(lang, 'notif_${level}_body', params: params),
+      _details(),
+    );
   }
 }

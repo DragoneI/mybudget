@@ -41,7 +41,7 @@ class JsonBackupService {
       'app': 'myBudget',
       'version': 1,
       'exportedAt': DateTime.now().toIso8601String(),
-      'currency': prefs.currency,
+      'currency': prefs.currency.trim().toUpperCase(),
       'themeMode': prefs.themeMode.name,
       'userName': prefs.userName,
       'categories': [
@@ -101,9 +101,12 @@ class JsonBackupService {
 
     final prefs = _ref.read(prefsProvider);
     final currency = decoded['currency'];
-    if (currency is String && const {'MAD', 'EUR', 'USD'}.contains(currency)) {
-      await prefs.setCurrency(currency);
-      _ref.read(currencyProvider.notifier).state = currency;
+    if (currency is String) {
+      final normalized = currency.trim().toUpperCase();
+      if (RegExp(r'^[A-Z]{3}$').hasMatch(normalized)) {
+        await prefs.setCurrency(normalized);
+        _ref.read(currencyProvider.notifier).state = normalized;
+      }
     }
 
     final userName = decoded['userName'];

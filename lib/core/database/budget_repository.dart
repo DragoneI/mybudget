@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 import 'package:flutter/material.dart';
 
+import '../icon_catalog.dart';
 import '../models.dart';
 import 'app_database.dart';
 
@@ -108,6 +109,32 @@ class BudgetRepository {
           isCustom: Value(c.isCustom),
         ),
       );
+
+  /// Supprime une catégorie et réaffecte ses opérations éventuelles vers
+  /// une catégorie existante (par défaut la première autre catégorie disponible).
+  Future<void> deleteCategory(String id, {String? fallbackCategoryId}) async {
+    await _db.transaction(() async {
+      final remaining = await (_db.select(_db.categoriesTable)
+            ..where((c) => c.id.isNotValue(id)))
+          .get();
+
+      String? targetId = fallbackCategoryId;
+      if (targetId == null || targetId == id || !remaining.any((c) => c.id == targetId)) {
+        final preferred = remaining.firstWhere(
+          (c) => c.id == 'food' || c.id == 'other' || c.id == 'transfer',
+          orElse: () => remaining.first,
+        );
+        targetId = remaining.isEmpty ? null : preferred.id;
+      }
+
+      if (targetId != null) {
+        await (_db.update(_db.transactionsTable)..where((t) => t.categoryId.equals(id)))
+            .write(TransactionsTableCompanion(categoryId: Value(targetId)));
+      }
+
+      await (_db.delete(_db.categoriesTable)..where((c) => c.id.equals(id))).go();
+    });
+  }
 
   Future<void> upsertTx(Tx t) => _db.into(_db.transactionsTable).insertOnConflictUpdate(
         TransactionsTableCompanion.insert(
@@ -217,6 +244,8 @@ class BudgetRepository {
       Icons.category_rounded,
     ])
       icon.codePoint: icon,
+    for (final section in kIconCatalog)
+      for (final icon in section.icons) icon.codePoint: icon,
   };
 
   IconData _iconFromKey(String key, IconData fallback) {

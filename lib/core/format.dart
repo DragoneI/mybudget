@@ -2,13 +2,17 @@ import 'package:intl/intl.dart';
 
 import 'i18n.dart';
 
+const Set<String> _kZeroDecimalCurrencies = {'JPY', 'KRW'};
+
 String money(double v, String cur, {bool signed = false}) {
-  final n = NumberFormat('#,##0.00', 'fr_FR')
+  final upper = cur.trim().toUpperCase();
+  final pattern = _kZeroDecimalCurrencies.contains(upper) ? '#,##0' : '#,##0.00';
+  final n = NumberFormat(pattern, 'fr_FR')
       .format(v.abs())
       .replaceAll('\u202f', ' ')
       .replaceAll('\u00a0', ' ');
   final sign = v < 0 ? '-' : (signed && v > 0 ? '+' : '');
-  return '$sign$n $cur';
+  return '$sign$n $upper';
 }
 
 /// 12.5 -> "12.5", 12.0 -> "12" (pour la calculatrice)

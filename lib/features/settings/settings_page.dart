@@ -11,6 +11,40 @@ import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../core/widgets/profile_avatar_button.dart';
 
+class _CurrencyItem {
+  const _CurrencyItem(this.code, this.symbol, this.label);
+
+  final String code;
+  final String symbol;
+  final String label;
+}
+
+const List<_CurrencyItem> _kCurrencies = [
+  _CurrencyItem('USD', r'$', 'US Dollar'),
+  _CurrencyItem('EUR', '€', 'Euro'),
+  _CurrencyItem('GBP', '£', 'British Pound'),
+  _CurrencyItem('MAD', 'MAD', 'Moroccan Dirham'),
+  _CurrencyItem('CAD', r'CA$', 'Canadian Dollar'),
+  _CurrencyItem('AUD', r'A$', 'Australian Dollar'),
+  _CurrencyItem('CHF', 'CHF', 'Swiss Franc'),
+  _CurrencyItem('JPY', '¥', 'Japanese Yen'),
+  _CurrencyItem('CNY', '¥', 'Chinese Yuan'),
+  _CurrencyItem('RUB', '₽', 'Russian Ruble'),
+  _CurrencyItem('AED', 'AED', 'UAE Dirham'),
+  _CurrencyItem('SAR', 'SAR', 'Saudi Riyal'),
+  _CurrencyItem('DZD', 'DZD', 'Algerian Dinar'),
+  _CurrencyItem('TND', 'TND', 'Tunisian Dinar'),
+  _CurrencyItem('EGP', 'EGP', 'Egyptian Pound'),
+  _CurrencyItem('INR', '₹', 'Indian Rupee'),
+  _CurrencyItem('BRL', r'R$', 'Brazilian Real'),
+  _CurrencyItem('MXN', r'MX$', 'Mexican Peso'),
+  _CurrencyItem('TRY', '₺', 'Turkish Lira'),
+  _CurrencyItem('KRW', '₩', 'South Korean Won'),
+];
+
+const Set<String> _kPinnedBaseCurrencies = {'USD', 'EUR', 'GBP'};
+const String _kFourthCurrencySlotKey = 'custom_fourth_currency_slot';
+
 class SettingsPage extends ConsumerStatefulWidget {
   const SettingsPage({super.key});
 
@@ -23,6 +57,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   TimeOfDay eveningTime = const TimeOfDay(hour: 20, minute: 0);
   bool middayReminder = false;
   TimeOfDay middayTime = const TimeOfDay(hour: 13, minute: 30);
+  String fourthCurrencySlot = 'MAD';
   bool _loadedPrefs = false;
   bool _busyBackup = false;
 
@@ -37,9 +72,118 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     eveningTime = prefs.reminderTime;
     middayReminder = prefs.middayReminderEnabled;
     middayTime = prefs.middayReminderTime;
+    _loadFourthCurrencySlot();
   }
 
-  Future<void> _syncNotifications() async {
+  Future<void> _loadFourthCurrencySlot() async {
+    final sp = await SharedPreferences.getInstance();
+    final saved = sp.getString(_kFourthCurrencySlotKey)?.trim().toUpperCase();
+    final currentCur = ref.read(currencyProvider).trim().toUpperCase();
+
+    var resolved = 'MAD';
+    if (saved != null && _isKnownCurrency(saved) && !_kPinnedBaseCurrencies.contains(saved)) {
+      resolved = saved;
+    } else if (_isKnownCurrency(currentCur) && !_kPinnedBaseCurrencies.contains(currentCur)) {
+      resolved = currentCur;
+    }
+
+    if (!mounted) return;
+    setState(() => fourthCurrencySlot = resolved);
+  }
+
+  bool _isKnownCurrency(String code) =>
+      _kCurrencies.any((item) => item.code == code);
+
+  _CurrencyItem _currencyMeta(String code) {
+    final upper = code.trim().toUpperCase();
+    return _kCurrencies.firstWhere(
+      (item) => item.code == upper,
+      orElse: () => _CurrencyItem(upper, upper, upper),
+    );
+  }
+
+  Future<void> _applyCurrency(String code) async {
+    final upper = code.trim().toUpperCase();
+    final prefs = ref.read(prefsProvider);
+
+    ref.read(currencyProvider.notifier).state = upper;
+    await prefs.setCurrency(upper);
+
+    if (!_kPinnedBaseCurrencies.contains(upper)) {
+      final sp = await SharedPreferences.getInstance();
+      await sp.setString(_kFourthCurrencySlotKey, upper);
+      if (mounted) {
+        setState(() => fourthCurrencySlot = upper);
+      }
+    }
+  }
+
+  Future<void> _openCurrencyPicker(String currentCode) async {
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: context.sheetColor,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: FractionallySizedBox(
+          heightFactor: 0.78,
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 16, 12, 8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        tr(ref, 'currency'),
+                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.of(ctx).pop(),
+                      icon: const Icon(Icons.close_rounded),
+                    ),
+                  ],
+                ),
+              ),
+              const Divider(height: 1),
+              Expanded(
+                child: ListView.separated(
+                  itemCount: _kCurrencies.length,
+                  separatorBuilder: (_, __) => const Divider(height: 1),
+                  itemBuilder: (_, i) {
+                    final item = _kCurrencies[i];
+                    final isSelected = item.code == currentCode.toUpperCase();
+                    return ListTile(
+                      leading: CircleAvatar(
+                        backgroundColor: context.fieldColor,
+                        child: Text(
+                          item.symbol,
+                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                      title: Text('${item.code} — ${item.label}'),
+                      trailing: isSelected ? const Icon(Icons.check_rounded) : null,
+                      onTap: () => Navigator.of(ctx).pop(item.code),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    if (picked != null && mounted) {
+      await _applyCurrency(picked);
+    }
+  }
+
+  Future<void> _syncNotifications({bool askExactAlarm = true}) async {
     final userName = ref.read(userNameProvider);
     await ReminderService.instance.syncReminders(
       eveningEnabled: eveningReminder,
@@ -47,7 +191,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       middayEnabled: middayReminder,
       middayTime: middayTime,
       userName: userName,
-      askExactAlarm: true,
+      askExactAlarm: askExactAlarm,
+      lang: ref.read(localeProvider),
     );
   }
 
@@ -96,10 +241,17 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final cur = ref.watch(currencyProvider);
+    final cur = ref.watch(currencyProvider).trim().toUpperCase();
     final mode = ref.watch(themeModeProvider);
     final currentLocale = ref.watch(localeProvider);
     final prefs = ref.read(prefsProvider);
+
+    final visibleCurrencies = <String>[
+      'USD',
+      'EUR',
+      'GBP',
+      fourthCurrencySlot,
+    ];
 
     return HeaderScaffold(
       title: tr(ref, 'settings'),
@@ -124,6 +276,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                       ref.read(localeProvider.notifier).state = l;
                       final sp = await SharedPreferences.getInstance();
                       await sp.setString('app_locale', l.code);
+                      if (!mounted) return;
+                      // Reprogramme les rappels dans la nouvelle langue.
+                      await _syncNotifications(askExactAlarm: false);
                     },
                   ),
               ],
@@ -144,17 +299,20 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             _section(tr(ref, 'currency')),
             Wrap(
               spacing: 8,
+              runSpacing: 8,
               children: [
-                for (final c in const ['MAD', 'EUR', 'USD'])
+                for (final c in visibleCurrencies)
                   ChoiceChip(
-                    label: Text(c),
+                    label: Text(_currencyMeta(c).code),
                     selected: cur == c,
                     showCheckmark: false,
-                    onSelected: (_) async {
-                      ref.read(currencyProvider.notifier).state = c;
-                      await prefs.setCurrency(c);
-                    },
+                    onSelected: (_) => _applyCurrency(c),
                   ),
+                ActionChip(
+                  avatar: const Icon(Icons.add_rounded, size: 18),
+                  label: const Text('+'),
+                  onPressed: () => _openCurrencyPicker(cur),
+                ),
               ],
             ),
             _section(tr(ref, 'reminders')),

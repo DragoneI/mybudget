@@ -15,6 +15,7 @@ import 'core/state.dart';
 import 'core/theme.dart';
 import 'core/widgets/video_splash_screen.dart';
 import 'features/onboarding/onboarding_page.dart';
+import 'features/onboarding/tutorial_page.dart';
 import 'features/shell/main_shell.dart';
 
 Future<void> main() async {
@@ -25,6 +26,7 @@ Future<void> main() async {
   final sp = await SharedPreferences.getInstance();
   final prefs = AppPrefs(sp);
   final initialLocale = AppLocale.fromCode(sp.getString('app_locale'));
+  final tutorialDone = sp.getBool(kTutorialDoneKey) ?? false;
 
   final db = AppDatabase();
   final repo = BudgetRepository(db);
@@ -44,6 +46,7 @@ Future<void> main() async {
         themeModeProvider.overrideWith((ref) => prefs.themeMode),
         currencyProvider.overrideWith((ref) => prefs.currency),
         onboardingDoneProvider.overrideWith((ref) => prefs.onboardingDone),
+        tutorialDoneProvider.overrideWith((ref) => tutorialDone),
         categoriesProvider.overrideWith((ref) => initialCategories),
       ],
       child: MyBudgetApp(initialTxs: initialTxs),
@@ -57,6 +60,7 @@ Future<void> main() async {
       middayEnabled: prefs.middayReminderEnabled,
       middayTime: prefs.middayReminderTime,
       userName: prefs.userName,
+      lang: initialLocale,
     );
   } catch (e) {
     debugPrint('Erreur rappels : $e');
@@ -89,6 +93,7 @@ class _MyBudgetAppState extends ConsumerState<MyBudgetApp> {
   Widget build(BuildContext context) {
     final mode = ref.watch(themeModeProvider);
     final done = ref.watch(onboardingDoneProvider);
+    final tutorialDone = ref.watch(tutorialDoneProvider);
     final appLocale = ref.watch(localeProvider);
 
     return MaterialApp(
@@ -117,7 +122,9 @@ class _MyBudgetAppState extends ConsumerState<MyBudgetApp> {
         );
       },
       home: _AppEntryGate(
-        child: done ? const MainShell() : const OnboardingPage(),
+        child: done
+            ? const MainShell()
+            : (tutorialDone ? const OnboardingPage() : const TutorialPage()),
       ),
     );
   }

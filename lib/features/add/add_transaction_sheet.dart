@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/format.dart';
 import '../../core/i18n.dart';
 import '../../core/models.dart';
+import '../../core/notifications/reminder_service.dart';
 import '../../core/state.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
@@ -108,6 +109,15 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
 
     final notifier = ref.read(txProvider.notifier);
     final messenger = ScaffoldMessenger.of(context);
+    // Total du mois de la catégorie avant l'enregistrement.
+    final monthTxs = ref
+        .read(txProvider)
+        .where((t) => t.type == TxType.expense && t.categoryId == catId && Period.month.includes(t.date))
+        .toList();
+    final beforeCents = monthTxs.fold<int>(0, (s, t) => s + t.amountCents);
+    final afterCents = monthTxs.where((t) => t.id != tx.id).fold<int>(0, (s, t) => s + t.amountCents) +
+        (Period.month.includes(date) ? amountCents : 0);
+
     widget.initial == null ? notifier.add(tx) : notifier.update(tx);
 
     final lang = ref.read(localeProvider);
@@ -128,6 +138,19 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
           SnackBar(content: Text(trFor(lang, 'limit_reached', params: {'name': categoryLabel(lang, cat.name), 'pct': '${(ratio * 100).round()}'}))),
         );
       }
+    }
+    if (type == TxType.expense && limitCents != null) {
+      ReminderService.instance
+          .notifyBudgetThreshold(
+            categoryId: cat.id,
+            categoryName: categoryLabel(lang, cat.name),
+            beforeCents: beforeCents,
+            afterCents: afterCents,
+            limitCents: limitCents,
+            currency: ref.read(currencyProvider),
+            lang: lang,
+          )
+          .catchError((Object e) => debugPrint('Alerte budget : $e'));
     }
     Navigator.of(context).pop();
   }
