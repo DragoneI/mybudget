@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:mybudget/core/format.dart';
@@ -13,6 +14,9 @@ class ReminderService {
   final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
 
+ static const MethodChannel _alarmChannel =
+      MethodChannel('com.nexprime.mybudget/alarms');
+      
   static const int _idEvening = 1001;
   static const int _idMidday = 1002;
   static const int _idTest = 9999;
@@ -52,6 +56,28 @@ class ReminderService {
     await androidPlugin?.createNotificationChannel(channel);
 
     _initialized = true;
+  }
+
+  Future<bool> canScheduleExactAlarms() async {
+    try {
+      final res =
+          await _alarmChannel.invokeMethod<bool>('canScheduleExactAlarms');
+      return res ?? false;
+    } catch (_) {
+      final android = _plugin.resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin>();
+      return await android?.canScheduleExactNotifications() ?? false;
+    }
+  }
+
+  Future<void> openExactAlarmSettings() async {
+    try {
+      await _alarmChannel.invokeMethod<void>('openExactAlarmSettings');
+    } catch (_) {
+      final android = _plugin.resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin>();
+      await android?.requestExactAlarmsPermission();
+    }
   }
 
   tz.TZDateTime _nextInstanceOf(TimeOfDay time) {
@@ -197,9 +223,13 @@ class ReminderService {
     final String level;
     if (beforeCents <= limitCents && afterCents > limitCents) {
       level = 'over';
-    } else if (beforeCents * 100 < limitCents * 80 && afterCents * 100 >= limitCents * 80 && afterCents <= limitCents) {
+    } else if (beforeCents * 100 < limitCents * 80 &&
+        afterCents * 100 >= limitCents * 80 &&
+        afterCents <= limitCents) {
       level = '80';
-    } else if (beforeCents * 100 < limitCents * 50 && afterCents * 100 >= limitCents * 50 && afterCents * 100 < limitCents * 80) {
+    } else if (beforeCents * 100 < limitCents * 50 &&
+        afterCents * 100 >= limitCents * 50 &&
+        afterCents * 100 < limitCents * 80) {
       level = '50';
     } else {
       return;

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'core/ads/ad_service.dart';
 import 'core/database/app_database.dart';
 import 'core/database/budget_repository.dart';
 import 'core/i18n.dart';
@@ -22,6 +23,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   await initializeDateFormatting('fr_FR');
+  await AdService.instance.init();
 
   final sp = await SharedPreferences.getInstance();
   final prefs = AppPrefs(sp);
@@ -115,7 +117,8 @@ class _MyBudgetAppState extends ConsumerState<MyBudgetApp> {
               systemNavigationBarColor: Colors.transparent,
               systemNavigationBarDividerColor: Colors.transparent,
               systemNavigationBarContrastEnforced: false,
-              systemNavigationBarIconBrightness: dark ? Brightness.light : Brightness.dark,
+              systemNavigationBarIconBrightness:
+                  dark ? Brightness.light : Brightness.dark,
             ),
             child: child!,
           ),
@@ -138,8 +141,40 @@ class _AppEntryGate extends StatefulWidget {
   State<_AppEntryGate> createState() => _AppEntryGateState();
 }
 
-class _AppEntryGateState extends State<_AppEntryGate> {
+class _AppEntryGateState extends State<_AppEntryGate>
+    with WidgetsBindingObserver {
   bool _showSplash = true;
+  bool _checkingAlarm = true;
+  bool _alarmAllowed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _refreshAlarmPermission();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _refreshAlarmPermission();
+    }
+  }
+
+  Future<void> _refreshAlarmPermission() async {
+    final allowed = await ReminderService.instance.canScheduleExactAlarms();
+    if (!mounted) return;
+    setState(() {
+      _alarmAllowed = allowed;
+      _checkingAlarm = false;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -150,6 +185,128 @@ class _AppEntryGateState extends State<_AppEntryGate> {
         },
       );
     }
+    if (_checkingAlarm) {
+      return const Scaffold(
+        backgroundColor: AppColors.navy,
+        body: Center(
+          child: CircularProgressIndicator(color: AppColors.mint),
+        ),
+      );
+    }
+    if (!_alarmAllowed) {
+      return _ExactAlarmGateScreen(
+        onOpenSettings: () async {
+          await ReminderService.instance.openExactAlarmSettings();
+        },
+        onRecheck: _refreshAlarmPermission,
+      );
+    }
     return widget.child;
+  }
+}
+
+class _ExactAlarmGateScreen extends StatelessWidget {
+  const _ExactAlarmGateScreen({
+    required this.onOpenSettings,
+    required this.onRecheck,
+  });
+
+  final Future<void> Function() onOpenSettings;
+  final Future<void> Function() onRecheck;
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: false,
+      child: Scaffold(
+        backgroundColor: AppColors.navy,
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Container(
+                  width: 96,
+                  height: 96,
+                  decoration: BoxDecoration(
+                    color: AppColors.navySoft,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: AppColors.mint.withValues(alpha: 0.35),
+                      width: 1.5,
+                    ),
+                  ),
+                  child: const Icon(
+                    Icons.alarm_on_rounded,
+                    size: 46,
+                    color: AppColors.mint,
+                  ),
+                ),
+                const SizedBox(height: 28),
+                const Text(
+                  'Alarms & reminders required',
+                  style: TextStyle(
+                    fontSize: 23,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
+                    letterSpacing: -0.3,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 14),
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: AppColors.navySoft,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: AppColors.mint.withValues(alpha: 0.14),
+                    ),
+                  ),
+                  child: const Text(
+                    'Enable "Allow setting alarms and reminders" to make sure your daily reminders are delivered on time.',
+                    style: TextStyle(
+                      fontSize: 15,
+                      height: 1.45,
+                      color: Colors.white70,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+                const SizedBox(height: 32),
+                SizedBox(
+                  width: double.infinity,
+                  height: 52,
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.mint,
+                      foregroundColor: AppColors.navy,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      textStyle: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    onPressed: onOpenSettings,
+                    child: const Text('Enable in settings'),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                TextButton(
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppColors.mint,
+                  ),
+                  onPressed: onRecheck,
+                  child: const Text("I've enabled it, check again"),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }

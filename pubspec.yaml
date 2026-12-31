@@ -25,7 +25,8 @@ dependencies:
   share_plus: ^10.1.4
   file_picker: ^8.1.2
   image_picker: ^1.1.2
-  video_player: ^2.9.2          # vidéo splash au démarrage
+  video_player: ^2.9.2 
+  google_mobile_ads: ^9.0.0        # vidéo splash au démarrage
 
 dev_dependencies:
   flutter_test:

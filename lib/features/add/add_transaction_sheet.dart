@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/ads/ad_service.dart';
 import '../../core/format.dart';
 import '../../core/i18n.dart';
 import '../../core/models.dart';
@@ -118,7 +119,8 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
     final afterCents = monthTxs.where((t) => t.id != tx.id).fold<int>(0, (s, t) => s + t.amountCents) +
         (Period.month.includes(date) ? amountCents : 0);
 
-    widget.initial == null ? notifier.add(tx) : notifier.update(tx);
+    final isEdit = widget.initial != null;
+    isEdit ? notifier.update(tx) : notifier.add(tx);
 
     final lang = ref.read(localeProvider);
     final cat = catByIdFrom(ref.read(categoriesProvider), catId);
@@ -153,6 +155,7 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
           .catchError((Object e) => debugPrint('Alerte budget : $e'));
     }
     Navigator.of(context).pop();
+    AdService.instance.maybeShowInterstitialAfterAction(skip: isEdit);
   }
 
   @override
@@ -271,14 +274,14 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
           Directionality(
             textDirection: TextDirection.ltr, // le pavé reste 7-8-9 en arabe
             child: GridView.count(
-            crossAxisCount: 3,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: 8,
-            crossAxisSpacing: 8,
-            childAspectRatio: 2.5,
-            children: [for (final k in const ['7', '8', '9', '4', '5', '6', '1', '2', '3', '.', '0', '⌫']) _key(k)],
-          ),
+              crossAxisCount: 3,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              mainAxisSpacing: 8,
+              crossAxisSpacing: 8,
+              childAspectRatio: 2.5,
+              children: [for (final k in const ['7', '8', '9', '4', '5', '6', '1', '2', '3', '.', '0', '⌫']) _key(k)],
+            ),
           ),
           const SizedBox(height: 10),
           SizedBox(
